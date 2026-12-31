@@ -2,17 +2,21 @@ import AppKit
 import DogPetCore
 
 /// Connects the dog to the screen: owns the window, the menu and the animation timer.
-final class AppDelegate: NSObject, NSApplicationDelegate {
+final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
     private let windowSize = NSSize(width: 200, height: Configuration.dogSize + 28)
     private var panel: NSPanel!
     private var view: DogView!
     private var statusItem: NSStatusItem!
+    private let timeLeftItem = NSMenuItem(title: "", action: nil, keyEquivalent: "")
+    private let startFocusItem = NSMenuItem(title: "Start Focus", action: #selector(startFocus), keyEquivalent: "")
+    private let stopItem = NSMenuItem(title: "Stop", action: #selector(stopTimer), keyEquivalent: "")
     private var timer: Timer?
     private var frames: [Pose: [CGImage]] = [:]
 
     private var dock = DockReader.read()
     private var dockReadAt = Date()
     private var hiddenDock = HiddenDock()
+    private var pomodoro = PomodoroTimer(focusMinutes: Configuration.focusMinutes, breakMinutes: Configuration.breakMinutes)
     private var random = SystemRandomNumberGenerator()
 
     private var dog: Dog!
@@ -55,11 +59,48 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
 
     private func setUpMenu() {
         let menu = NSMenu()
+        menu.delegate = self
+        startFocusItem.target = self
+        stopItem.target = self
+        menu.addItem(timeLeftItem)
+        menu.addItem(startFocusItem)
+        menu.addItem(stopItem)
+        menu.addItem(.separator())
         menu.addItem(NSMenuItem(title: "Quit \(Configuration.dogName)", action: #selector(NSApplication.terminate(_:)), keyEquivalent: "q"))
         view.menu = menu
         statusItem = NSStatusBar.system.statusItem(withLength: NSStatusItem.variableLength)
         statusItem.button?.title = "🐕"
         statusItem.menu = menu
+    }
+
+    // MARK: Focus timer
+
+    func menuNeedsUpdate(_ menu: NSMenu) {
+        let isRunning = pomodoro.phase != .idle
+        timeLeftItem.title = "\(pomodoro.phase == .focus ? "Focus" : "Break"): \(timeLeft)"
+        timeLeftItem.isHidden = !isRunning
+        stopItem.isHidden = !isRunning
+        startFocusItem.isHidden = isRunning
+    }
+
+    private var timeLeft: String { "\(pomodoro.minutesLeft(at: Date())) min left" }
+
+    @objc private func startFocus() {
+        pomodoro.startFocus(at: Date())
+        say("Focus time!", for: 4)
+    }
+
+    @objc private func stopTimer() {
+        pomodoro.stop()
+        view.speech = nil
+    }
+
+    private var dogMode: Dog.Mode {
+        switch pomodoro.phase {
+        case .idle:    return .free
+        case .focus:   return .focus
+        case .onBreak: return .onBreak
+        }
     }
 
     // MARK: The Dock
@@ -111,15 +152,18 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         lastTick = now
         poseClock += elapsed
         updateDock(elapsed: elapsed, now: now)
+        if pomodoro.update(now: now) {
+            say(pomodoro.phase == .onBreak ? "Break time!" : "Break's over!", for: 10)
+        }
         guard let ground = ground() else { return }
 
         let oldPose = dog.pose
         let anyInput = CGEventType(rawValue: ~0)!
-        dog.update(elapsed: elapsed, span: ground.span,
+        dog.update(elapsed: elapsed, span: ground.span, mode: dogMode,
                    idleSeconds: CGEventSource.secondsSinceLastEventType(.combinedSessionState, eventType: anyInput),
                    using: &random)
         if dog.pose != oldPose { poseClock = 0 }
-        if dog.isOnGround && dog.pose != .sleep { greetIfNeeded() }
+        if dog.isOnGround && dog.pose != .sleep && pomodoro.phase != .focus && view.speech == nil { greetIfNeeded() }
 
         let strip = frames[dog.pose] ?? []
         let frameRate = dog.pose == .walk ? Configuration.walkFrameRate : Configuration.restingFrameRate
@@ -152,6 +196,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     // MARK: Mouse and menu actions
 
     private func pet() {
+        if pomodoro.phase == .focus {
+            say(timeLeft, for: 3)
+            return
+        }
         dog.hop()
         startTimer(interval: Configuration.movingInterval)
         say(["Woof!", "♥", "\(Configuration.dogName) is happy"].randomElement()!, for: 2)

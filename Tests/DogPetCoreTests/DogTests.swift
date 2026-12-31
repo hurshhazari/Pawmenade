@@ -18,12 +18,12 @@ final class DogTests: XCTestCase {
     private var dog = Dog(x: 600, size: 96, walkSpeed: 90, napAfterSeconds: 120)
     private var random = SeededRandom()
 
-    private func step(span: ClosedRange<CGFloat>? = nil, idleSeconds: Double = 0) {
-        dog.update(elapsed: 1.0 / 30, span: span ?? self.span, idleSeconds: idleSeconds, using: &random)
+    private func step(span: ClosedRange<CGFloat>? = nil, mode: Dog.Mode = .free, idleSeconds: Double = 0) {
+        dog.update(elapsed: 1.0 / 30, span: span ?? self.span, mode: mode, idleSeconds: idleSeconds, using: &random)
     }
 
-    private func run(seconds: Double, span: ClosedRange<CGFloat>? = nil, idleSeconds: Double = 0) {
-        for _ in 0..<Int(seconds * 30) { step(span: span, idleSeconds: idleSeconds) }
+    private func run(seconds: Double, span: ClosedRange<CGFloat>? = nil, mode: Dog.Mode = .free, idleSeconds: Double = 0) {
+        for _ in 0..<Int(seconds * 30) { step(span: span, mode: mode, idleSeconds: idleSeconds) }
     }
 
     func testRestsThenWalksAndNeverLeavesTheDock() {
@@ -74,6 +74,34 @@ final class DogTests: XCTestCase {
         XCTAssertEqual(dog.pose, .sleep)
         run(seconds: 0.1)
         XCTAssertEqual(dog.pose, .sit)
+    }
+
+    func testFocusCutsAStrollShortAndKeepsTheDogAsleep() {
+        while dog.pose != .walk { step() }
+        step(mode: .focus)
+        XCTAssertEqual(dog.pose, .sleep)
+        let x = dog.x
+        run(seconds: 600, mode: .focus)
+        XCTAssertEqual(dog.pose, .sleep)
+        XCTAssertEqual(dog.x, x)
+    }
+
+    func testDroppedDogGoesBackToSleepDuringFocus() {
+        dog.carry(to: CGPoint(x: 500, y: 400), ground: 50, span: span)
+        dog.drop()
+        run(seconds: 2, mode: .focus)
+        XCTAssertEqual(dog.pose, .sleep)
+    }
+
+    func testWalksMoreOnABreakEvenWhenIdle() {
+        func walkingSteps(_ mode: Dog.Mode) -> Int {
+            (0..<(30 * 300)).filter { _ in
+                step(mode: mode, idleSeconds: mode == .onBreak ? 999 : 0)
+                return dog.pose == .walk
+            }.count
+        }
+        let usual = walkingSteps(.free)
+        XCTAssertGreaterThan(walkingSteps(.onBreak), usual * 3 / 2)
     }
 
     func testHopLeavesTheGroundAndLands() {

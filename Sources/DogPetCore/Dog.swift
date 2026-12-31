@@ -2,9 +2,13 @@ import CoreGraphics
 
 /// Where the dog is and what it is doing. Knows nothing about windows or drawing.
 public struct Dog {
+    /// Whether the user is focusing (the dog sleeps), on a break (it walks a lot) or neither.
+    public enum Mode { case free, focus, onBreak }
+
     private static let gravity: CGFloat = 900
     private static let hopSpeed: CGFloat = 260
-    private static let restSeconds = 4.0...12.0
+    private static let usualRest = 4.0...12.0
+    private static let breakRest = 1.0...3.0
 
     private let size: CGFloat
     private let walkSpeed: CGFloat
@@ -19,7 +23,8 @@ public struct Dog {
     public private(set) var isHeld = false
     private var fallSpeed: CGFloat = 0
     private var destination: CGFloat?
-    private var restRemaining = restSeconds.lowerBound
+    private var restSeconds = usualRest
+    private var restRemaining = usualRest.lowerBound
 
     public var isOnGround: Bool { !isHeld && height == 0 }
     public var isMoving: Bool { !isOnGround || fallSpeed > 0 || pose == .walk }
@@ -33,15 +38,18 @@ public struct Dog {
 
     /// Moves the dog forward in time by `elapsed` seconds. `span` is the ground it may use.
     public mutating func update<Random: RandomNumberGenerator>(
-        elapsed: Double, span: ClosedRange<CGFloat>, idleSeconds: Double, using random: inout Random
+        elapsed: Double, span: ClosedRange<CGFloat>, mode: Mode, idleSeconds: Double, using random: inout Random
     ) {
         fall(elapsed: elapsed)
         guard isOnGround else { return }
 
+        if mode == .focus { destination = nil }   // cut a stroll short
+        restSeconds = mode == .onBreak ? Self.breakRest : Self.usualRest
+        restRemaining = min(restRemaining, restSeconds.upperBound)
         returnToSpan(span)
         if let destination {
             walk(to: destination, elapsed: elapsed, using: &random)
-        } else if idleSeconds > napAfterSeconds {
+        } else if mode == .focus || (mode == .free && idleSeconds > napAfterSeconds) {
             pose = .sleep
         } else {
             pose = .sit
@@ -87,7 +95,7 @@ public struct Dog {
             x = destination
             self.destination = nil
             pose = .sit
-            restRemaining = .random(in: Self.restSeconds, using: &random)
+            restRemaining = .random(in: restSeconds, using: &random)
         }
     }
 
@@ -98,7 +106,7 @@ public struct Dog {
         if abs(choice - x) >= size / 2 {
             destination = choice
         } else {
-            restRemaining = .random(in: Self.restSeconds, using: &random)   // too close to bother
+            restRemaining = .random(in: restSeconds, using: &random)   // too close to bother
         }
     }
 
