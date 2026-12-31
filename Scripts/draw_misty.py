@@ -1,21 +1,13 @@
 #!/usr/bin/env python3
-"""Draws Misty and writes the sprite sheets and menu bar icon that DogPet uses.
+"""Draws Misty, a Shih Tzu. Run it with:
 
     python3 Scripts/draw_misty.py
 
-This overwrites the PNG files in Resources/sprites, so change
-Misty here rather than in the PNG files. Only the standard library is needed.
-
-To change a colour, edit PALETTE. To change a shape, edit the text drawings
-below: each letter is one pixel, and "." is see-through.
+This overwrites the PNG files in Resources/sprites/misty, so change Misty here
+rather than there. To change a colour, edit PALETTE. To change a shape, edit the
+text drawings below: each letter is one pixel, and "." is see-through.
 """
-import struct
-import zlib
-from pathlib import Path
-from typing import NamedTuple
-
-OUTPUT = Path(__file__).resolve().parent.parent / "Resources" / "sprites"
-FRAME_SIZE = 48
+from sprites import Layer, sheets, write
 
 PALETTE = {
     "O": "#4a2f26",  # outline
@@ -32,13 +24,6 @@ PALETTE = {
     "G": "#ecba34",  # bell
     "Y": "#b07c1c",  # bell, shaded
 }
-
-
-class Layer(NamedTuple):
-    """A drawing and the position of its top-left pixel."""
-    x: int
-    y: int
-    art: str
 
 
 # ---------------------------------------------------------------- Head
@@ -459,72 +444,14 @@ ICON_SMALL = Layer(0, 1, """
 """)
 
 
-# ---------------------------------------------------------------- Frames
-
-def move(layers, x=0, y=0):
-    return [layer._replace(x=layer.x + x, y=layer.y + y) for layer in layers]
-
-
-def stack(layers, size):
-    """Stacks the layers, back to front, into a square grid of palette letters."""
-    grid = [["."] * size for _ in range(size)]
-    for layer in layers:
-        for y, row in enumerate(layer.art.split(), start=layer.y):
-            for x, letter in enumerate(row, start=layer.x):
-                if letter != ".":
-                    grid[y][x] = letter
-    return grid
-
-
-def frame(*body, head_y, eyes=EYES_OPEN, ear=EAR_DOWN):
-    return stack([*body, *move([HEAD, eyes, ear], y=head_y)], FRAME_SIZE)
-
-
-SHEETS = {
-    "walk": [
-        frame(WALK_BODY_1, head_y=3),
-        frame(WALK_BODY_2, head_y=2, ear=EAR_BOUNCE),
-        frame(WALK_BODY_3, head_y=3),
-        frame(WALK_BODY_4, head_y=2, ear=EAR_BOUNCE),
-    ],
-    "sit": [
-        frame(SIT_BODY, TAIL_MIDDLE, head_y=3),
-        frame(SIT_BODY, TAIL_MIDDLE, head_y=3),
-        frame(SIT_BODY, TAIL_UP, head_y=3),
-        frame(SIT_BODY, TAIL_IN, head_y=3, eyes=EYES_SHUT),
-    ],
-    "sleep": [
-        frame(SLEEP_BODY_1, head_y=19, eyes=EYES_SHUT),
-        frame(SLEEP_BODY_2, head_y=19, eyes=EYES_SHUT),
-    ],
-    "icon": [stack([ICON_SMALL], 18)],
-    "icon@2x": [stack(move([*ICON_EDGES, HEAD, EYES_OPEN, EAR_DOWN], x=-13, y=3), 36)],
-}
-
-
-# ---------------------------------------------------------------- PNG output
-
-def png(frames):
-    """Encodes square frames, side by side, as a transparent PNG."""
-    size = len(frames[0])
-    colours = {letter: bytes.fromhex(value[1:]) + b"\xff" for letter, value in PALETTE.items()}
-    colours["."] = bytes(4)
-    pixels = b"".join(
-        b"\0" + b"".join(colours[letter] for grid in frames for letter in grid[y])
-        for y in range(size)
-    )
-
-    def chunk(kind, data):
-        return struct.pack(">I", len(data)) + kind + data + struct.pack(">I", zlib.crc32(kind + data))
-
-    header = struct.pack(">IIBBBBB", size * len(frames), size, 8, 6, 0, 0, 0)
-    return (b"\x89PNG\r\n\x1a\n" + chunk(b"IHDR", header)
-            + chunk(b"IDAT", zlib.compress(pixels, 9)) + chunk(b"IEND", b""))
+SHEETS = sheets(
+    head=HEAD, eyes_open=EYES_OPEN, eyes_shut=EYES_SHUT, ear_down=EAR_DOWN, ear_bounce=EAR_BOUNCE,
+    walk=[WALK_BODY_1, WALK_BODY_2, WALK_BODY_3, WALK_BODY_4],
+    sit=SIT_BODY, tail_middle=TAIL_MIDDLE, tail_up=TAIL_UP, tail_in=TAIL_IN,
+    sleep=[SLEEP_BODY_1, SLEEP_BODY_2],
+    icon_small=ICON_SMALL, icon_offset=(-13, 3), icon_edges=ICON_EDGES,
+)
 
 
 if __name__ == "__main__":
-    OUTPUT.mkdir(parents=True, exist_ok=True)
-    for name, frames in SHEETS.items():
-        path = OUTPUT / f"{name}.png"
-        path.write_bytes(png(frames))
-        print(f"Wrote {path.relative_to(OUTPUT.parent.parent)}")
+    write("misty", SHEETS, PALETTE)

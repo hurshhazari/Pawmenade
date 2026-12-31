@@ -2,21 +2,22 @@ import AppKit
 import DogPetCore
 import SwiftUI
 
-/// Connects the dog to the screen: owns the window, the menu and the animation timer.
+/// Connects the pet to the screen: owns the window, the menu and the animation timer.
 final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
     private let store = SettingsStore()
     private var settings: AppSettings { store.settings }
-    private var dogSize: CGFloat { CGFloat(settings.size.rawValue) }
-    private var windowSize: NSSize { NSSize(width: 200, height: dogSize + 28) }   // room for a speech bubble
+    private var petSize: CGFloat { CGFloat(settings.size.rawValue) }
+    private var windowSize: NSSize { NSSize(width: 200, height: petSize + 28) }   // room for a speech bubble
     private var panel: NSPanel!
-    private var view: DogView!
+    private var view: PetView!
     private var settingsWindow: NSWindow?
     private var statusItem: NSStatusItem!
     private let timeLeftItem = NSMenuItem(title: "", action: nil, keyEquivalent: "")
     private let startFocusItem = NSMenuItem(title: "Start Focus", action: #selector(startFocus), keyEquivalent: "")
     private let stopItem = NSMenuItem(title: "Stop", action: #selector(stopTimer), keyEquivalent: "")
-    private let hideItem = NSMenuItem(title: "Hide \(Configuration.dogName) for 1 Hour", action: #selector(hideDog), keyEquivalent: "")
-    private let showItem = NSMenuItem(title: "Show \(Configuration.dogName) Now", action: #selector(showDog), keyEquivalent: "")
+    private let petItem = NSMenuItem(title: "Pet", action: nil, keyEquivalent: "")
+    private let hideItem = NSMenuItem(title: "", action: #selector(hidePet), keyEquivalent: "")
+    private let showItem = NSMenuItem(title: "", action: #selector(showPet), keyEquivalent: "")
     private var timer: Timer?
     private var frames: [Pose: [CGImage]] = [:]
 
@@ -30,20 +31,17 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
     private var quiet = QuietMode(endsAt: UserDefaults.standard.object(forKey: quietKey) as? Date)
     private var isPanelShown = false
 
-    private var dog: Dog!
+    private var pet: Pet!
     private var poseClock = 0.0
     private var lastTick = Date()
     private var speechEnds = Date.distantPast
     private var lastGreeting = ""
 
     func applicationDidFinishLaunching(_ notification: Notification) {
-        for pose in Pose.allCases { frames[pose] = loadFrames(pose) }
-        dog = Dog(x: ground()?.span.middle ?? 400,
-                  size: dogSize,
-                  walkSpeed: Configuration.walkSpeed,
-                  napAfterSeconds: Configuration.napAfterSeconds)
+        pet = Pet(x: ground()?.span.middle ?? 400, size: petSize, profile: store.pet)
         setUpPanel()
         setUpMenu()
+        showProfile()
         applySettings()
         store.onChange = { [weak self] in self?.applySettings() }
 
@@ -60,13 +58,13 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         panel.hasShadow = false
         panel.hidesOnDeactivate = false
         panel.level = .statusBar                                     // above the Dock and normal windows
-        // Same dog on every desktop, but not over full-screen apps.
+        // Same pet on every desktop, but not over full-screen apps.
         panel.collectionBehavior = [.canJoinAllSpaces, .stationary, .fullScreenNone]
 
-        view = DogView(frame: NSRect(origin: .zero, size: windowSize))
-        view.onClick = { [weak self] in self?.pet() }
+        view = PetView(frame: NSRect(origin: .zero, size: windowSize))
+        view.onClick = { [weak self] in self?.click() }
         view.onDrag = { [weak self] point in self?.carry(to: point) }
-        view.onDrop = { [weak self] in self?.dog.drop() }
+        view.onDrop = { [weak self] in self?.pet.drop() }
         panel.contentView = view
     }
 
@@ -81,34 +79,58 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         menu.addItem(.separator())
         hideItem.target = self
         showItem.target = self
+        petItem.submenu = NSMenu()
+        for profile in PetProfile.all {
+            let item = NSMenuItem(title: profile.name, action: #selector(choosePet), keyEquivalent: "")
+            item.target = self
+            item.representedObject = profile.id
+            petItem.submenu?.addItem(item)
+        }
+        menu.addItem(petItem)
         menu.addItem(hideItem)
         menu.addItem(showItem)
         menu.addItem(.separator())
         let settingsItem = NSMenuItem(title: "Settings…", action: #selector(showSettings), keyEquivalent: ",")
         settingsItem.target = self
         menu.addItem(settingsItem)
-        menu.addItem(NSMenuItem(title: "Quit \(Configuration.dogName)", action: #selector(NSApplication.terminate(_:)), keyEquivalent: "q"))
+        menu.addItem(NSMenuItem(title: "Quit DogPet", action: #selector(NSApplication.terminate(_:)), keyEquivalent: "q"))
         view.menu = menu
         statusItem = NSStatusBar.system.statusItem(withLength: NSStatusItem.variableLength)
-        if let icon = loadMenuBarIcon() {
-            statusItem.button?.image = icon
-        } else {
-            statusItem.button?.title = "🐕"
-        }
-        statusItem.button?.setAccessibilityLabel(Configuration.dogName)
         statusItem.menu = menu
     }
 
     // MARK: Settings
 
     private func applySettings() {
-        dog.size = dogSize
-        dog.walkSpeed = Configuration.walkSpeed * settings.speed.multiplier
+        if pet.profile != store.pet {
+            pet.profile = store.pet
+            showProfile()
+        }
+        pet.size = petSize
+        pet.speedMultiplier = settings.speed.multiplier
         pomodoro.focusMinutes = Double(settings.focusMinutes)
         pomodoro.breakMinutes = Double(settings.breakMinutes)
-        view.dogSize = dogSize
+        view.petSize = petSize
         panel.setContentSize(windowSize)
         readDock(at: Date())
+    }
+
+    /// Puts the current pet's art and name everywhere they appear.
+    private func showProfile() {
+        let profile = pet.profile
+        for pose in Pose.allCases { frames[pose] = loadFrames(pose, of: profile) }
+        view.speech = nil
+        let icon = loadMenuBarIcon(of: profile)
+        statusItem.button?.image = icon
+        statusItem.button?.title = icon == nil ? "🐕" : ""
+        statusItem.button?.setAccessibilityLabel(profile.name)
+        hideItem.title = "Hide \(profile.name) for 1 Hour"
+        showItem.title = "Show \(profile.name) Now"
+    }
+
+    @objc private func choosePet(_ item: NSMenuItem) {
+        guard let profile = (item.representedObject as? String).flatMap(PetProfile.find) else { return }
+        store.pet = profile
     }
 
     @objc private func showSettings() {
@@ -131,12 +153,12 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
 
     // MARK: Quiet mode
 
-    @objc private func hideDog() {
+    @objc private func hidePet() {
         quiet.start(at: Date())
         quietModeChanged()
     }
 
-    @objc private func showDog() {
+    @objc private func showPet() {
         quiet.stop()
         quietModeChanged()
     }
@@ -166,6 +188,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         stopItem.isHidden = !isRunning
         startFocusItem.isHidden = isRunning
 
+        for item in petItem.submenu?.items ?? [] {
+            item.state = item.representedObject as? String == pet.profile.id ? .on : .off
+        }
+
         let isQuiet = quiet.isActive(at: Date())
         hideItem.isHidden = isQuiet
         showItem.isHidden = !isQuiet
@@ -183,7 +209,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         view.speech = nil
     }
 
-    private var dogMode: Dog.Mode {
+    private var petMode: Pet.Mode {
         switch pomodoro.phase {
         case .idle:    return .free
         case .focus:   return .focus
@@ -201,14 +227,14 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         } ?? NSScreen.screens.first
     }
 
-    /// Where the dog can stand: the top of the Dock, or the corner beside a Dock on the side.
+    /// Where the pet can stand: the top of the Dock, or the corner beside a Dock on the side.
     private func ground() -> (y: CGFloat, span: ClosedRange<CGFloat>)? {
         guard let screen = dockScreen() else { return nil }
         let area = screen.visibleFrame
         switch dock.side {
         case .bottom: return (area.minY + hiddenDock.lift, dock.estimate.span(on: screen.frame))
-        case .left:   return (area.minY, area.minX...(area.minX + dogSize))
-        case .right:  return (area.minY, (area.maxX - dogSize)...area.maxX)
+        case .left:   return (area.minY, area.minX...(area.minX + petSize))
+        case .right:  return (area.minY, (area.maxX - petSize)...area.maxX)
         }
     }
 
@@ -255,26 +281,26 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         }
         guard let ground = ground() else { return }
 
-        let oldPose = dog.pose
+        let oldPose = pet.pose
         let anyInput = CGEventType(rawValue: ~0)!
-        dog.update(elapsed: elapsed, span: ground.span, mode: dogMode,
+        pet.update(elapsed: elapsed, span: ground.span, mode: petMode,
                    idleSeconds: CGEventSource.secondsSinceLastEventType(.combinedSessionState, eventType: anyInput),
                    using: &random)
-        if dog.pose != oldPose { poseClock = 0 }
-        if dog.isOnGround && dog.pose != .sleep && pomodoro.phase != .focus && view.speech == nil { greetIfNeeded() }
+        if pet.pose != oldPose { poseClock = 0 }
+        if pet.isOnGround && pet.pose != .sleep && pomodoro.phase != .focus && view.speech == nil { greetIfNeeded() }
 
-        let strip = frames[dog.pose] ?? []
-        let frameRate = dog.pose == .walk ? Configuration.walkFrameRate : Configuration.restingFrameRate
+        let strip = frames[pet.pose] ?? []
+        let frameRate = pet.pose == .walk ? Configuration.walkFrameRate : Configuration.restingFrameRate
         if !strip.isEmpty { view.image = strip[Int(poseClock * frameRate) % strip.count] }
-        view.facingLeft = dog.facingLeft
+        view.facingLeft = pet.facingLeft
         if view.speech != nil && now > speechEnds { view.speech = nil }
 
-        let origin = NSPoint(x: (dog.x - windowSize.width / 2).rounded(),
-                             y: (ground.y + Configuration.dockOffset + dog.height).rounded())
+        let origin = NSPoint(x: (pet.x - windowSize.width / 2).rounded(),
+                             y: (ground.y + Configuration.dockOffset + pet.height).rounded())
         if panel.frame.origin != origin { panel.setFrameOrigin(origin) }
         setPanelShown(true)
 
-        let isMoving = dog.isMoving || hiddenDock.isSliding
+        let isMoving = pet.isMoving || hiddenDock.isSliding
         startTimer(interval: isMoving ? Configuration.movingInterval : Configuration.restingInterval)
     }
 
@@ -294,19 +320,23 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
 
     // MARK: Mouse and menu actions
 
-    private func pet() {
+    private func click() {
         if pomodoro.phase == .focus {
             say(timeLeft, for: 3)
             return
         }
-        dog.hop()
+        guard let reply = pet.profile.reply(using: &random) else {
+            say("...", for: 2)
+            return
+        }
+        pet.hop()
         startTimer(interval: Configuration.movingInterval)
-        say(["Woof!", "♥", "\(Configuration.dogName) is happy"].randomElement()!, for: 2)
+        say(reply, for: 2)
     }
 
     private func carry(to point: NSPoint) {
         guard let ground = ground() else { return }
-        dog.carry(to: point, ground: ground.y, span: ground.span)
+        pet.carry(to: point, ground: ground.y, span: ground.span)
         startTimer(interval: Configuration.movingInterval)
     }
 }

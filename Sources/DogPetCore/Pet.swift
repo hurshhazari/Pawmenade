@@ -1,20 +1,20 @@
 import CoreGraphics
 
-/// Where the dog is and what it is doing. Knows nothing about windows or drawing.
-public struct Dog {
-    /// Whether the user is focusing (the dog sleeps), on a break (it walks a lot) or neither.
+/// Where the pet is and what it is doing. Knows nothing about windows or drawing.
+public struct Pet {
+    /// Whether the user is focusing (the pet sleeps), on a break (it walks a lot) or neither.
     public enum Mode { case free, focus, onBreak }
 
     private static let gravity: CGFloat = 900
     private static let hopSpeed: CGFloat = 260
-    private static let usualRest = 4.0...12.0
     private static let breakRest = 1.0...3.0
 
     public var size: CGFloat
-    public var walkSpeed: CGFloat
-    private let napAfterSeconds: Double
+    public var profile: PetProfile
+    /// The user's speed setting, applied on top of the pet's own speed.
+    public var speedMultiplier: CGFloat = 1
 
-    /// Horizontal centre of the dog, in screen coordinates.
+    /// Horizontal centre of the pet, in screen coordinates.
     public private(set) var x: CGFloat
     /// Distance above the ground.
     public private(set) var height: CGFloat = 0
@@ -23,20 +23,21 @@ public struct Dog {
     public private(set) var isHeld = false
     private var fallSpeed: CGFloat = 0
     private var destination: CGFloat?
-    private var restSeconds = usualRest
-    private var restRemaining = usualRest.lowerBound
+    private var restSeconds: ClosedRange<Double>
+    private var restRemaining: Double
 
     public var isOnGround: Bool { !isHeld && height == 0 }
     public var isMoving: Bool { !isOnGround || fallSpeed > 0 || pose == .walk }
 
-    public init(x: CGFloat, size: CGFloat, walkSpeed: CGFloat, napAfterSeconds: Double) {
+    public init(x: CGFloat, size: CGFloat, profile: PetProfile) {
         self.x = x
         self.size = size
-        self.walkSpeed = walkSpeed
-        self.napAfterSeconds = napAfterSeconds
+        self.profile = profile
+        restSeconds = profile.restSeconds
+        restRemaining = profile.restSeconds.lowerBound
     }
 
-    /// Moves the dog forward in time by `elapsed` seconds. `span` is the ground it may use.
+    /// Moves the pet forward in time by `elapsed` seconds. `span` is the ground it may use.
     public mutating func update<Random: RandomNumberGenerator>(
         elapsed: Double, span: ClosedRange<CGFloat>, mode: Mode, idleSeconds: Double, using random: inout Random
     ) {
@@ -44,12 +45,12 @@ public struct Dog {
         guard isOnGround else { return }
 
         if mode == .focus { destination = nil }   // cut a stroll short
-        restSeconds = mode == .onBreak ? Self.breakRest : Self.usualRest
+        restSeconds = mode == .onBreak ? Self.breakRest : profile.restSeconds
         restRemaining = min(restRemaining, restSeconds.upperBound)
         returnToSpan(span)
         if let destination {
             walk(to: destination, elapsed: elapsed, using: &random)
-        } else if mode == .focus || (mode == .free && idleSeconds > napAfterSeconds) {
+        } else if mode == .focus || (mode == .free && idleSeconds > profile.napAfterSeconds) {
             pose = .sleep
         } else {
             pose = .sit
@@ -86,7 +87,7 @@ public struct Dog {
         to destination: CGFloat, elapsed: Double, using random: inout Random
     ) {
         let gap = destination - x
-        let step = walkSpeed * CGFloat(elapsed)
+        let step = profile.walkSpeed * speedMultiplier * CGFloat(elapsed)
         pose = .walk
         facingLeft = gap < 0
         if abs(gap) > step {
@@ -122,7 +123,7 @@ public struct Dog {
         }
     }
 
-    /// Keeps the whole dog, not just its centre, inside `span`.
+    /// Keeps the whole pet, not just its centre, inside `span`.
     private func clamp(_ value: CGFloat, to span: ClosedRange<CGFloat>) -> CGFloat {
         guard span.upperBound - span.lowerBound > size else { return (span.lowerBound + span.upperBound) / 2 }
         return min(max(value, span.lowerBound + size / 2), span.upperBound - size / 2)

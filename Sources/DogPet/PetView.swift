@@ -1,10 +1,10 @@
 import AppKit
 
-/// Draws the dog and its speech bubble, and reports clicks and drags.
-final class DogView: NSView {
+/// Draws the pet and its speech bubble, and reports clicks and drags.
+final class PetView: NSView {
     var image: CGImage? { didSet { if image !== oldValue { needsDisplay = true } } }
     var facingLeft = false { didSet { if facingLeft != oldValue { needsDisplay = true } } }
-    var dogSize: CGFloat = 0 { didSet { if dogSize != oldValue { needsDisplay = true } } }
+    var petSize: CGFloat = 0 { didSet { if petSize != oldValue { needsDisplay = true } } }
     var speech: String? { didSet { if speech != oldValue { needsDisplay = true } } }
     var onClick: () -> Void = {}
     var onDrag: (NSPoint) -> Void = { _ in }
@@ -22,7 +22,7 @@ final class DogView: NSView {
                 context.translateBy(x: bounds.width, y: 0)
                 context.scaleBy(x: -1, y: 1)
             }
-            context.draw(image, in: CGRect(x: (bounds.width - dogSize) / 2, y: 0, width: dogSize, height: dogSize))
+            context.draw(image, in: CGRect(x: (bounds.width - petSize) / 2, y: 0, width: petSize, height: petSize))
             context.restoreGState()
         }
         if let speech {

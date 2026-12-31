@@ -1,29 +1,39 @@
 # DogPet
 
-A small native macOS app that puts Misty, a pixel-art Shih Tzu, at the bottom of your screen, on top of the Dock.
+A small native macOS app that puts a pixel-art dog or cat at the bottom of your screen, on top of the Dock. Choose from six pets, all based on real ones.
 
-![Misty sitting: four animation frames](Resources/sprites/sit.png)
+| | Pet | Habits |
+| --- | --- | --- |
+| ![](Resources/sprites/misty/icon@2x.png) | **Misty**, a Shih Tzu | The default pet |
+| ![](Resources/sprites/leo/icon@2x.png) | **Leo**, a fluffy white dog | Takes it slowly |
+| ![](Resources/sprites/millie/icon@2x.png) | **Millie**, a curly red-brown dog | Fast, and rarely sits for long |
+| ![](Resources/sprites/cymbal/icon@2x.png) | **Cymbal**, a gold dog with a rope collar | Likes long rests |
+| ![](Resources/sprites/jupiter/icon@2x.png) | **Jupiter**, a white cat with tabby, orange and black patches | Sometimes ignores you |
+| ![](Resources/sprites/neptune/icon@2x.png) | **Neptune**, a white cat with one blue eye and one green-gold eye | Naps soonest, and ignores you more often |
+
+![Misty sitting: four animation frames](Resources/sprites/misty/sit.png)
 
 DogPet is at an early stage. It is written in Swift and AppKit, with no third-party dependencies.
 
-## What Misty does
+## What your pet does
 
-- Strolls along the top of the Dock, stopping to sit and rest. If your Dock is hidden, she walks along the bottom of the screen and moves up when it opens. If it's on the left or right, she sits in the corner beside it.
-- Keeps you company while you work. Start a focus session and she naps beside you, then walks around during your break. Click her to see how long is left.
-- Falls asleep when you haven't touched the Mac for two minutes.
-- Hops and shows a speech bubble when you click her.
+- Strolls along the top of the Dock, stopping to sit and rest. If your Dock is hidden, your pet walks along the bottom of the screen and moves up when it opens. If it's on the left or right, your pet sits in the corner beside it.
+- Keeps you company while you work. Start a focus session and your pet naps beside you, then walks around during your break. Click your pet to see how long is left.
+- Falls asleep when you haven't touched the Mac for one to three minutes, depending on the pet.
+- Hops and shows a speech bubble when you click. The cats sometimes just answer "...".
 - Can be picked up and dropped with the mouse.
 - Greets you at different times of day.
-- Stays out of full-screen apps, and hides for an hour when you ask. Focus sessions keep running while she's hidden.
+- Stays out of full-screen apps, and hides for an hour when you ask. Focus sessions keep running while your pet is hidden.
 
-To start or stop a focus session, hide her, open Settings or quit, click Misty's face in the menu bar or right-click her on the Dock.
+To change pets, start or stop a focus session, hide your pet, open Settings or quit, click the pet's face in the menu bar or right-click the pet on the Dock.
 
 ## Settings
 
-- **Size and walking speed.**
+- **Pet and default pet.** "Pet" changes who is on the Dock now. "Default pet" is who appears each time DogPet opens.
+- **Size and walking speed.** Each pet has its own pace, and this makes all of them slower or faster.
 - **Focus and break times.** The defaults are 25 and 5 minutes.
 - **Mute sounds.** A short sound plays when a focus session or break ends, unless you mute it.
-- **Dock width.** macOS doesn't tell apps how wide the Dock is, so DogPet estimates it. Adjust this if Misty stops short of the Dock's ends or walks past them.
+- **Dock width.** macOS doesn't tell apps how wide the Dock is, so DogPet estimates it. Adjust this if your pet stops short of the Dock's ends or walks past them.
 - **Open at login.** Needs macOS 13 or later.
 
 Settings are saved on your Mac.
@@ -58,19 +68,19 @@ DogPet makes no network requests and has no accounts or analytics. To know when 
 | Path | Purpose |
 | --- | --- |
 | `Sources/DogPet/` | The app: window, menu, drawing and mouse input |
-| `Sources/DogPetCore/` | The dog's behaviour, kept separate from the interface so it can be tested |
+| `Sources/DogPetCore/` | The pets and their behaviour, kept separate from the interface so it can be tested |
 | `Tests/DogPetCoreTests/` | Unit tests for the behaviour |
-| `Resources/` | `Info.plist` and Misty's sprites, copied into the app at build time |
-| `Scripts/draw_misty.py` | Draws the sprites |
+| `Resources/` | `Info.plist` and each pet's sprites, copied into the app at build time |
+| `Scripts/` | One drawing script for each pet, and the tools they share |
 | `build.sh` | Builds, signs (ad hoc) and opens the app |
 
-The nap delay, animation speed and other values that aren't in Settings are in `Sources/DogPet/Configuration.swift`. Run `bash build.sh` again after changing them.
+Animation speed and other values that aren't in Settings are in `Sources/DogPet/Configuration.swift`. Each pet's habits are in `Sources/DogPetCore/PetProfile.swift`. Run `bash build.sh` again after changing them.
 
-## Changing Misty's look
+## Changing how a pet looks
 
-Misty is drawn by `Scripts/draw_misty.py`, which writes the PNG files the app uses. You only need it to change how she looks: the finished PNG files are included, and the app never runs Python.
+Each pet is drawn by its own script, such as `Scripts/draw_misty.py`, which writes the PNG files the app uses. You only need the scripts to change how a pet looks: the finished PNG files are included, and the app never runs Python.
 
-1. Edit `Scripts/draw_misty.py`.
+1. Edit the pet's script.
 2. Redraw the sprites and rebuild the app:
 
    ```bash
@@ -78,17 +88,23 @@ Misty is drawn by `Scripts/draw_misty.py`, which writes the PNG files the app us
    bash build.sh
    ```
 
-The script needs Python 3 and no extra packages.
+The scripts need Python 3 and no extra packages.
 
-- **To change a colour**, edit `PALETTE`. For example, `V` is the collar and `G` is the bell. The change applies to every frame.
-- **To change a shape**, edit the text drawings, where each letter is one pixel. The head, eyes and ears are shared between frames, so most changes to her face are made once. The small menu bar icon, `ICON_SMALL`, is drawn separately.
-- **To change or add frames**, edit `SHEETS`. The app counts the frames by itself.
+- **To change a colour**, edit `PALETTE`. The change applies to every frame.
+- **To change a shape**, edit the text drawings, where each letter is one pixel. The head, eyes and ears are shared between frames, so most changes to the face are made once. The small menu bar icon, `ICON_SMALL`, is drawn separately.
+- **To change how the frames are put together**, edit `sheets` in `Scripts/sprites.py`. It applies to every pet.
 
-Make changes in the script, not in the PNG files, because running it overwrites them.
+Make changes in the scripts, not in the PNG files, because running a script overwrites them.
+
+### Adding a pet
+
+1. Copy one of the scripts, change the drawings, and change the name in its last line. Run it to create `Resources/sprites/<name>/`.
+2. Add the pet to `PetProfile.all` in `Sources/DogPetCore/PetProfile.swift`, using the folder name as its `id`. Its speed, rest times, nap delay and phrases are set there too.
+3. Run `swift test`, which checks that every pet has all its images, then `bash build.sh`.
 
 ### Using your own sprites
 
-You can also replace the files in `Resources/sprites/` with your own art:
+You can also replace the files in a pet's folder with your own art:
 
 | File | Frames | Size | Shows |
 | --- | --- | --- | --- |
@@ -101,9 +117,9 @@ You can also replace the files in `Resources/sprites/` with your own art:
 For the walk, sit and sleep files:
 
 - Put the frames side by side in one row. Each frame must be a square as tall as the image.
-- Draw the dog facing right. The app flips it when it walks left.
+- Draw the pet facing right. The app flips it when it walks left.
 - Use a transparent background, with the paws on the bottom row of pixels.
-- Keep frames at 48 × 48 px. They are shown at 96 points, so other sizes may look uneven.
+- Keep frames at 48 × 48 px. They are shown at 48, 96 or 144 points, so other sizes may look uneven.
 
 If a file is missing, the app uses a simple built-in dog for that pose, or 🐕 for the menu bar icon.
 

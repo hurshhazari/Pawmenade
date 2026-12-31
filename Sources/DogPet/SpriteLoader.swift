@@ -2,11 +2,11 @@ import AppKit
 import DogPetCore
 import ImageIO
 
-/// Loads walk.png, sit.png or sleep.png from the app's sprites folder. Each is a
-/// horizontal strip of square frames, with the dog facing RIGHT. Missing files
+/// Loads walk.png, sit.png or sleep.png from the pet's sprites folder. Each is a
+/// horizontal strip of square frames, with the pet facing RIGHT. Missing files
 /// fall back to a built-in dog.
-func loadFrames(_ pose: Pose) -> [CGImage] {
-    if let url = Bundle.main.resourceURL?.appendingPathComponent("sprites/\(pose.rawValue).png"),
+func loadFrames(_ pose: Pose, of pet: PetProfile) -> [CGImage] {
+    if let url = Bundle.main.resourceURL?.appendingPathComponent("sprites/\(pet.id)/\(pose.rawValue).png"),
        let source = CGImageSourceCreateWithURL(url as CFURL, nil),
        let sheet = CGImageSourceCreateImageAtIndex(source, 0, nil) {
         let side = sheet.height
@@ -19,11 +19,11 @@ func loadFrames(_ pose: Pose) -> [CGImage] {
 }
 
 /// Combines icon.png and icon@2x.png, so that macOS picks the sharp one for each display.
-func loadMenuBarIcon() -> NSImage? {
+func loadMenuBarIcon(of pet: PetProfile) -> NSImage? {
     let size = NSSize(width: 18, height: 18)
     let icon = NSImage(size: size)
     for name in ["icon", "icon@2x"] {
-        guard let url = Bundle.main.resourceURL?.appendingPathComponent("sprites/\(name).png"),
+        guard let url = Bundle.main.resourceURL?.appendingPathComponent("sprites/\(pet.id)/\(name).png"),
               let image = NSImageRep(contentsOf: url) else { return nil }
         image.size = size
         icon.addRepresentation(image)

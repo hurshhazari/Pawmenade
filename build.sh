@@ -16,4 +16,4 @@ cp -R Resources/sprites "$APP/Contents/Resources/"
 
 codesign --force --sign - "$APP"
 open "$APP"
-echo "Done. Your dog is on the Dock. Quit from the Misty icon in the menu bar."
+echo "Done. Your pet is on the Dock. Quit from the pet's face in the menu bar."

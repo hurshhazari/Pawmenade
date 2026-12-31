@@ -1,6 +1,6 @@
 import Foundation
 
-/// Hides the dog for an hour.
+/// Hides the pet for an hour.
 public struct QuietMode {
     private static let duration: TimeInterval = 60 * 60
 
@@ -14,7 +14,7 @@ public struct QuietMode {
 
     public func isActive(at now: Date) -> Bool {
         guard let secondsLeft = endsAt?.timeIntervalSince(now) else { return false }
-        // More than an hour left means the clock was changed. Don't hide the dog for days.
+        // More than an hour left means the clock was changed. Don't hide the pet for days.
         return secondsLeft > 0 && secondsLeft <= Self.duration
     }
 }

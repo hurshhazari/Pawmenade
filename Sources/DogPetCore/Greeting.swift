@@ -1,4 +1,4 @@
-/// What the dog says at a given hour of the day (0 to 23).
+/// What the pet says at a given hour of the day (0 to 23).
 public func greeting(forHour hour: Int) -> String {
     switch hour {
     case 5..<12:  return "Good morning!"

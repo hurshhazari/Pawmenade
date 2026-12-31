@@ -18,6 +18,7 @@ final class AppSettingsTests: XCTestCase {
 
     func testSavedSettingsComeBack() {
         var settings = AppSettings()
+        settings.defaultPet = PetProfile.find("neptune")!
         settings.size = .large
         settings.speed = .slow
         settings.isMuted = true
@@ -29,6 +30,7 @@ final class AppSettingsTests: XCTestCase {
     }
 
     func testInvalidValuesGiveTheDefaults() {
+        defaults.set(["rex"], forKey: "defaultPets")
         defaults.set(77, forKey: "size")
         defaults.set("warp", forKey: "speed")
         defaults.set("maybe", forKey: "isMuted")

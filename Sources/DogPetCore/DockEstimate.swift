@@ -9,7 +9,7 @@ public struct DockEstimate: Equatable {
     // the separators and end padding added 66.
     private static let widthPerIcon: CGFloat = 1.08
     private static let extraWidth: CGFloat = 1.3
-    /// Not measured. Raise it if the dog covers the icons of a hidden Dock when it opens.
+    /// Not measured. Raise it if the pet covers the icons of a hidden Dock when it opens.
     private static let heightPerIcon: CGFloat = 1.4
 
     public let width: CGFloat

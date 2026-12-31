@@ -7,6 +7,12 @@ struct SettingsView: View {
 
     var body: some View {
         Form {
+            petPicker("Pet:", selection: $store.pet)
+            petPicker("Default pet:", selection: $store.settings.defaultPet)
+            note("The default pet appears when DogPet opens.")
+
+            Divider().padding(.vertical, 6)
+
             Picker("Size:", selection: $store.settings.size) {
                 Text("Small").tag(AppSettings.Size.small)
                 Text("Medium").tag(AppSettings.Size.medium)
@@ -31,7 +37,7 @@ struct SettingsView: View {
 
             Stepper("Dock width: \(store.settings.dockWidthAdjustment, specifier: "%+d") points",
                     value: $store.settings.dockWidthAdjustment, in: AppSettings.dockAdjustmentRange, step: 10)
-            note("Raise this if \(Configuration.dogName) stops short of the Dock's ends. Lower it if she walks past them.")
+            note("Raise this if \(store.pet.name) stops short of the Dock's ends. Lower it if \(store.pet.name) walks past them.")
 
             Divider().padding(.vertical, 6)
 
@@ -47,6 +53,13 @@ struct SettingsView: View {
         .frame(width: 460)
         .fixedSize()
     }
+}
+
+private func petPicker(_ title: String, selection: Binding<PetProfile>) -> some View {
+    Picker(title, selection: selection) {
+        ForEach(PetProfile.all) { Text($0.name).tag($0) }
+    }
+    .pickerStyle(.menu)
 }
 
 private func note(_ text: String) -> some View {
