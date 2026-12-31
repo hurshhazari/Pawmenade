@@ -11,7 +11,7 @@ final class PetProfileTests: XCTestCase {
         let sprites = URL(fileURLWithPath: #filePath)
             .deletingLastPathComponent().deletingLastPathComponent().deletingLastPathComponent()
             .appendingPathComponent("Resources/sprites")
-        let sizes = ["walk": (192, 48), "sit": (192, 48), "sleep": (96, 48), "icon": (18, 18), "icon@2x": (36, 36)]
+        let sizes = ["walk": (192, 48), "sit": (192, 48), "happy": (192, 48), "sleep": (96, 48), "icon": (18, 18), "icon@2x": (36, 36)]
         for pet in PetProfile.all {
             for (name, size) in sizes {
                 let url = sprites.appendingPathComponent("\(pet.id)/\(name).png")
@@ -21,6 +21,22 @@ final class PetProfileTests: XCTestCase {
                 XCTAssertEqual(image.height, size.1, url.path)
             }
         }
+    }
+
+    func testEveryToyHasItsImage() {
+        let toys = URL(fileURLWithPath: #filePath)
+            .deletingLastPathComponent().deletingLastPathComponent().deletingLastPathComponent()
+            .appendingPathComponent("Resources/sprites/toys")
+        for toy in Toy.Kind.allCases {
+            XCTAssertNotNil(CGImageSourceCreateWithURL(toys.appendingPathComponent("\(toy.rawValue).png") as CFURL, nil), toy.rawValue)
+        }
+    }
+
+    func testFriendsAreThePairs() {
+        XCTAssertTrue(PetProfile.misty.isFriend(of: PetProfile.find("cymbal")!))
+        XCTAssertTrue(PetProfile.find("millie")!.isFriend(of: .misty))
+        XCTAssertFalse(PetProfile.misty.isFriend(of: .misty))
+        XCTAssertFalse(PetProfile.find("millie")!.isFriend(of: PetProfile.find("cymbal")!))
     }
 
     func testOnlyCatsIgnoreClicks() {

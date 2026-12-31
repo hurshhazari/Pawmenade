@@ -5,13 +5,17 @@ public struct Pet {
     /// Whether the user is focusing (the pet sleeps), on a break (it walks a lot) or neither.
     public enum Mode { case free, focus, onBreak }
 
-    private static let gravity: CGFloat = 900
     private static let hopSpeed: CGFloat = 260
     private static let breakRest = 1.0...3.0
     /// How often a stroll leads to the next screen.
     private static let crossingChance = 0.25
     /// How far above a ledge the pet jumps.
     private static let jumpClearance: CGFloat = 12
+    private static let runningPace: CGFloat = 3.5
+    private static let happySeconds = 2.0
+    private static let shakeSeconds = 0.5
+    /// How long a pet remembers that it was stroked.
+    private static let strokeMemory = 60.0
 
     public var size: CGFloat
     public var profile: PetProfile
@@ -20,8 +24,9 @@ public struct Pet {
 
     /// Horizontal centre of the pet, in screen coordinates.
     public private(set) var x: CGFloat
+    private var flight = Flight()
     /// Distance above the ground.
-    public private(set) var height: CGFloat = 0
+    public var height: CGFloat { flight.height }
     public private(set) var pose = Pose.sit
     public private(set) var facingLeft = false
     public private(set) var isHeld = false
@@ -29,15 +34,35 @@ public struct Pet {
     public private(set) var screen: UInt32?
     /// The screen the pet is leaving, while it walks to `screen`.
     private var leaving: UInt32?
-    private var fallSpeed: CGFloat = 0
-    private var destination: CGFloat?
+    private var destination: CGFloat? {
+        didSet { if destination == nil { (pace, isSettling) = (1, false) } }
+    }
+    /// How fast the pet goes to its destination, where 1 is a walk.
+    public private(set) var pace: CGFloat = 1
+    /// Whether the pet may finish its walk after a focus session starts.
+    private var isSettling = false
+    private var isThrown = false
+    private var shakeRemaining = 0.0
+    private var happyRemaining = 0.0
+    private var stayRemaining = 0.0
+    private var dashesLeft = 0
+    private var strokes = 0
+    private var strokesForgottenIn = 0.0
+    private var isWalkingOff = false
     private var restSeconds: ClosedRange<Double>
     private var restRemaining: Double
 
     /// Where the pet is resting or about to rest.
     public var restPoint: CGFloat { destination ?? x }
     public var isOnGround: Bool { !isHeld && height == 0 }
-    public var isMoving: Bool { !isOnGround || fallSpeed > 0 || pose == .walk }
+    public var isMoving: Bool {
+        !isOnGround || flight.isActive || pose == .walk || pose == .happy || shakeRemaining > 0 || dashesLeft > 0
+    }
+    public var isRunning: Bool { pace > 1 }
+    /// Whether the pet can take part in something: not held, in the air or between screens.
+    var isFree: Bool { isOnGround && !flight.isActive && leaving == nil }
+    var isWalking: Bool { destination != nil }
+    var isHappy: Bool { happyRemaining > 0 }
 
     public init(x: CGFloat, size: CGFloat, profile: PetProfile) {
         self.x = x
@@ -49,19 +74,25 @@ public struct Pet {
 
     /// Moves the pet forward in time by `elapsed` seconds. `walkways` has one for each
     /// screen, the Dock's first. The pet keeps clear of `others` on its screen when it stops, and
-    /// sometimes walks to a screen beside it if `canRoam`.
+    /// sometimes walks to a screen beside it if `canRoam`, or dashes about if `isPlayful`.
     public mutating func update<Random: RandomNumberGenerator>(
-        elapsed: Double, walkways: [Walkway], others: [Pet] = [], canRoam: Bool = false, mode: Mode, idleSeconds: Double, using random: inout Random
+        elapsed: Double, walkways: [Walkway], others: [Pet] = [], canRoam: Bool = false, isPlayful: Bool = false,
+        mode: Mode, idleSeconds: Double, using random: inout Random
     ) {
-        fall(elapsed: elapsed)
+        fall(elapsed: elapsed, over: walkway(in: walkways))
+        strokesForgottenIn -= elapsed
+        if strokesForgottenIn <= 0 { strokes = 0 }
         restSeconds = mode == .onBreak ? Self.breakRest : profile.restSeconds
         if leaving != nil {
             cross(elapsed: elapsed, walkways: walkways, mode: mode, using: &random)
             return
         }
-        guard isOnGround, let walkway = walkway(in: walkways) else { return }
+        guard isOnGround, !flight.isActive, let walkway = walkway(in: walkways) else { return }
         settle(on: walkway, in: walkways)   // back to the Dock if the pet's screen was disconnected
         let span = walkway.span
+        if mode == .focus { (dashesLeft, isWalkingOff, stayRemaining) = (0, false, 0) }
+        if reactInPlace(elapsed: elapsed) { return }
+
         let neighbours = canRoam ? walkways.filter(walkway.touches) : []
         func restPoints(on walkway: Walkway) -> [CGFloat] {
             others.filter { !$0.isHeld && $0.walkway(in: walkways) == walkway }.map(\.restPoint)
@@ -70,9 +101,16 @@ public struct Pet {
 
         restRemaining = min(restRemaining, restSeconds.upperBound)
         let clearSpot = clearSpot(near: x, in: span, others: others)
+        if destination == nil && (dashesLeft > 0 || isWalkingOff) {
+            let hasRoomToDash = span.upperBound - span.lowerBound >= size * 3
+            if isWalkingOff || hasRoomToDash { destination = farEnd(of: span) }
+            if !isWalkingOff && hasRoomToDash { pace = Self.runningPace }
+            dashesLeft = hasRoomToDash ? max(0, dashesLeft - 1) : 0
+            isWalkingOff = false
+        }
         if destination == nil {
             if clearSpot != x { destination = clearSpot }   // move over
-        } else if mode == .focus && clearSpot == x {
+        } else if mode == .focus && clearSpot == x && !isSettling {
             destination = nil   // cut a stroll short
         }
         returnToSpan(span)
@@ -84,6 +122,10 @@ public struct Pet {
             pose = .sit
             restRemaining -= elapsed
             guard restRemaining <= 0 else { return }
+            if isPlayful, Double.random(in: 0..<1, using: &random) < profile.zoomiesChance {
+                startZoomies()
+                return
+            }
             if !neighbours.isEmpty, Double.random(in: 0..<1, using: &random) < Self.crossingChance {
                 let next = neighbours.randomElement(using: &random)!
                 leaving = walkway.screen
@@ -96,7 +138,102 @@ public struct Pet {
     }
 
     public mutating func hop() {
-        if height == 0 { fallSpeed = Self.hopSpeed }
+        if height == 0 { flight.rise = Self.hopSpeed }
+    }
+
+    /// Runs from end to end a few times, starting with the next update.
+    public mutating func startZoomies() {
+        dashesLeft = 3
+    }
+
+    /// Answers a stroke with what the pet says, or nil if it is too busy to notice.
+    public mutating func stroke() -> String? {
+        guard isFree else { return nil }
+        if pose == .sleep { return "♥" }
+        strokes += 1
+        strokesForgottenIn = Self.strokeMemory
+        if let limit = profile.strokeLimit, strokes > limit {
+            walkOff()
+            return "..."
+        }
+        enjoy()
+        return profile.species == .cat ? "Purr..." : "♥"
+    }
+
+    // MARK: Told what to do by a game
+
+    /// Stops and wags for a moment.
+    mutating func enjoy() {
+        guard isFree else { return }
+        stop()
+        happyRemaining = Self.happySeconds
+    }
+
+    /// Goes to the other end of the ground, having had enough.
+    mutating func walkOff() {
+        guard isFree else { return }
+        stop()
+        isWalkingOff = true
+    }
+
+    /// Goes to `x`, or as near as it can. With `isSettling`, it carries on when focus starts.
+    mutating func go(to x: CGFloat, pace: CGFloat = 1, isSettling: Bool = false) {
+        guard isFree else { return }
+        stop()
+        destination = x
+        self.pace = pace
+        self.isSettling = isSettling
+    }
+
+    mutating func run(to x: CGFloat) { go(to: x, pace: Self.runningPace) }
+
+    /// Sits still for `seconds`, even on top of another pet.
+    mutating func stay(for seconds: Double) {
+        guard isFree else { return }
+        stop()
+        stayRemaining = seconds
+    }
+
+    /// Sits and looks towards `x`, but naps, or makes room for others, as usual.
+    mutating func watch(_ x: CGFloat) {
+        guard isFree, !isWalking, happyRemaining <= 0 else { return }
+        dashesLeft = 0
+        restRemaining = max(restRemaining, 1)
+        face(x)
+    }
+
+    mutating func face(_ x: CGFloat) {
+        if x != self.x { facingLeft = x < self.x }
+    }
+
+    /// Forgets whatever it was doing.
+    private mutating func stop() {
+        destination = nil
+        dashesLeft = 0
+        isWalkingOff = false
+        (happyRemaining, stayRemaining, shakeRemaining) = (0, 0, 0)
+    }
+
+    /// Shaking, wagging or staying put, which come before walking. Returns whether the pet is doing so.
+    private mutating func reactInPlace(elapsed: Double) -> Bool {
+        if shakeRemaining > 0 {
+            shakeRemaining -= elapsed
+            facingLeft = Int(shakeRemaining * 10) % 2 == 0   // too fast to be a turn, so it looks like a shake
+            pose = .sit
+        } else if happyRemaining > 0 {
+            happyRemaining -= elapsed
+            pose = .happy
+        } else if stayRemaining > 0 {
+            stayRemaining -= elapsed
+            pose = .sit
+        } else {
+            return false
+        }
+        return true
+    }
+
+    func farEnd(of span: ClosedRange<CGFloat>) -> CGFloat {
+        clamp(x > (span.lowerBound + span.upperBound) / 2 ? span.lowerBound : span.upperBound, to: span)
     }
 
     /// The ground the pet is on: its own screen's, or the Dock's.
@@ -117,33 +254,41 @@ public struct Pet {
         settle(on: walkway, in: walkways)
         isHeld = true
         leaving = nil
-        fallSpeed = 0
-        destination = nil
+        isThrown = false
+        stop()
         pose = .sit
         x = clamp(point.x, to: walkway.span)
-        height = max(0, point.y - walkway.y - size / 2)
+        flight = Flight(height: max(0, point.y - walkway.y - size / 2))
     }
 
-    public mutating func drop() {
+    /// Lets go of the pet, which flies off if the cursor was moving at `speed`.
+    public mutating func drop(speed: CGVector = .zero) {
         isHeld = false
+        isThrown = flight.launch(at: speed)
     }
 
     private mutating func settle(on walkway: Walkway, in walkways: [Walkway]) {
         screen = walkway == walkways.first ? nil : walkway.screen
     }
 
-    private mutating func fall(elapsed: Double) {
-        guard !isHeld && (height > 0 || fallSpeed > 0) else { return }
-        fallSpeed -= Self.gravity * CGFloat(elapsed)
-        height = max(0, height + fallSpeed * CGFloat(elapsed))
-        if height == 0 { fallSpeed = 0 }
+    private mutating func fall(elapsed: Double, over walkway: Walkway?) {
+        guard !isHeld && flight.isActive else { return }
+        let hasLanded = flight.fall(elapsed: elapsed, bounces: isThrown)
+        if isThrown, let walkway {
+            if flight.drift != 0 { facingLeft = flight.drift < 0 }
+            flight.move(&x, elapsed: elapsed, over: walkway, size: size)
+        }
+        if hasLanded && isThrown {
+            isThrown = false
+            shakeRemaining = Self.shakeSeconds
+        }
     }
 
     private mutating func walk<Random: RandomNumberGenerator>(
         to destination: CGFloat, elapsed: Double, using random: inout Random
     ) {
         let gap = destination - x
-        let step = profile.walkSpeed * speedMultiplier * CGFloat(elapsed)
+        let step = profile.walkSpeed * speedMultiplier * pace * CGFloat(elapsed)
         pose = .walk
         facingLeft = gap < 0
         if abs(gap) > step {
@@ -193,7 +338,7 @@ public struct Pet {
         }
 
         let ground = ground(at: x, from: old, to: new)
-        if isOnGround && fallSpeed == 0 { jumpIfNeeded(towards: destination, ground: ground, from: old, to: new) }
+        if isOnGround && !flight.isActive { jumpIfNeeded(towards: destination, ground: ground, from: old, to: new) }
         var next = self
         next.walk(to: destination, elapsed: elapsed, using: &random)
         let rise = self.ground(at: next.x, from: old, to: new) - ground
@@ -203,7 +348,7 @@ public struct Pet {
             return
         }
         self = next
-        height = max(0, height - rise)
+        flight.height = max(0, height - rise)
         if self.destination == nil || clamp(x, to: new.span) == x { leaving = nil }
     }
 
@@ -214,8 +359,8 @@ public struct Pet {
         for distance in stride(from: 0, through: speed * 2, by: 2) {
             let rise = self.ground(at: x + direction * distance, from: old, to: new) - ground
             guard rise > 1 else { continue }
-            let jumpSpeed = (2 * Self.gravity * (rise + Self.jumpClearance)).squareRoot()
-            if distance <= speed * jumpSpeed / Self.gravity { fallSpeed = jumpSpeed }
+            let jumpSpeed = (2 * Flight.gravity * (rise + Self.jumpClearance)).squareRoot()
+            if distance <= speed * jumpSpeed / Flight.gravity { flight.rise = jumpSpeed }
             return
         }
     }
@@ -255,8 +400,5 @@ public struct Pet {
     }
 
     /// Keeps the whole pet, not just its centre, inside `span`.
-    private func clamp(_ value: CGFloat, to span: ClosedRange<CGFloat>) -> CGFloat {
-        guard span.upperBound - span.lowerBound > size else { return (span.lowerBound + span.upperBound) / 2 }
-        return min(max(value, span.lowerBound + size / 2), span.upperBound - size / 2)
-    }
+    func clamp(_ value: CGFloat, to span: ClosedRange<CGFloat>) -> CGFloat { span.clamp(value, width: size) }
 }

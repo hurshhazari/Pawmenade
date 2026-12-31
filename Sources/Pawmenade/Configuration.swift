@@ -6,6 +6,7 @@ enum Configuration {
     static let dockOffset: CGFloat = -2
     /// Speed of the legs, in frames per second.
     static let walkFrameRate = 8.0
+    static let happyFrameRate = 6.0
     static let restingFrameRate = 1.5
     /// How often the app updates while the pet moves, rests and is hidden.
     static let movingInterval = 1.0 / 30

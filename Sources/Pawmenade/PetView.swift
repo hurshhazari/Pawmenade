@@ -1,15 +1,31 @@
 import AppKit
+import PawmenadeCore
 
-/// Draws the pet and its speech bubble, and reports clicks and drags.
+/// Draws the pet and its speech bubble, and reports clicks, drags and strokes.
 final class PetView: NSView {
     var image: CGImage? { didSet { if image !== oldValue { needsDisplay = true } } }
     var facingLeft = false { didSet { if facingLeft != oldValue { needsDisplay = true } } }
-    var petSize: CGFloat = 0 { didSet { if petSize != oldValue { needsDisplay = true } } }
+    var petSize: CGFloat = 0 {
+        didSet {
+            guard petSize != oldValue else { return }
+            needsDisplay = true
+            updateTrackingAreas()
+        }
+    }
     var speech: String? { didSet { if speech != oldValue { needsDisplay = true } } }
     var onClick: () -> Void = {}
     var onDrag: (NSPoint) -> Void = { _ in }
-    var onDrop: () -> Void = {}
+    /// Called with the cursor's speed.
+    var onDrop: (CGVector) -> Void = { _ in }
+    var onStroke: () -> Void = {}
+    /// A click with a slightly shaky hand is still a click.
+    private static let dragThreshold: CGFloat = 4
+    private var pressedAt = NSPoint.zero
     private var dragged = false
+    private var dragSpeed = DragSpeed()
+    private var strokes = StrokeDetector()
+
+    private var petFrame: NSRect { NSRect(x: (bounds.width - petSize) / 2, y: 0, width: petSize, height: petSize) }
 
     override func acceptsFirstMouse(for event: NSEvent?) -> Bool { true }
 
@@ -22,7 +38,7 @@ final class PetView: NSView {
                 context.translateBy(x: bounds.width, y: 0)
                 context.scaleBy(x: -1, y: 1)
             }
-            context.draw(image, in: CGRect(x: (bounds.width - petSize) / 2, y: 0, width: petSize, height: petSize))
+            context.draw(image, in: petFrame)
             context.restoreGState()
         }
         if let speech {
@@ -39,12 +55,31 @@ final class PetView: NSView {
         }
     }
 
-    override func mouseDown(with event: NSEvent) { dragged = false }
-    override func mouseDragged(with event: NSEvent) {
-        dragged = true
-        onDrag(NSEvent.mouseLocation)
+    override func updateTrackingAreas() {
+        super.updateTrackingAreas()
+        trackingAreas.forEach(removeTrackingArea)
+        addTrackingArea(NSTrackingArea(rect: petFrame, options: [.mouseMoved, .activeAlways], owner: self))
     }
-    override func mouseUp(with event: NSEvent) { dragged ? onDrop() : onClick() }
+
+    override func mouseMoved(with event: NSEvent) {
+        if strokes.move(to: NSEvent.mouseLocation.x, at: event.timestamp) { onStroke() }
+    }
+
+    override func mouseDown(with event: NSEvent) {
+        dragged = false
+        pressedAt = NSEvent.mouseLocation
+        dragSpeed = DragSpeed()
+    }
+
+    override func mouseDragged(with event: NSEvent) {
+        let point = NSEvent.mouseLocation
+        dragSpeed.add(point, at: event.timestamp)
+        guard dragged || hypot(point.x - pressedAt.x, point.y - pressedAt.y) >= Self.dragThreshold else { return }
+        dragged = true
+        onDrag(point)
+    }
+
+    override func mouseUp(with event: NSEvent) { dragged ? onDrop(dragSpeed.speed(at: event.timestamp)) : onClick() }
     override func rightMouseDown(with event: NSEvent) {
         if let menu { NSMenu.popUpContextMenu(menu, with: event, for: self) }
     }

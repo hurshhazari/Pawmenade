@@ -3,9 +3,12 @@ import Foundation
 
 /// Who a pet is and how it behaves.
 public struct PetProfile: Identifiable, Hashable {
+    public enum Species { case dog, cat }
+
     /// Also the name of the pet's folder in Resources/sprites.
     public let id: String
     public let name: String
+    public let species: Species
     /// Points per second at normal speed.
     public let walkSpeed: CGFloat
     /// How long the pet sits between strolls.
@@ -16,29 +19,41 @@ public struct PetProfile: Identifiable, Hashable {
     public let ignoreChance: Double
     /// What the pet says when clicked.
     public let phrases: [String]
+    /// How many strokes the pet accepts before it has had enough, or nil if it never tires of them.
+    public var strokeLimit: Int?
+    /// How often the end of a rest leads to a mad dash, from 0 to 1.
+    public var zoomiesChance = 1.0 / 40
+    /// How often the pet turns down a treat, from 0 to 1.
+    public var treatRefusalChance = 0.0
 
     public static let misty = PetProfile(
-        id: "misty", name: "Misty", walkSpeed: 90, restSeconds: 4...12, napAfterSeconds: 120,
+        id: "misty", name: "Misty", species: .dog, walkSpeed: 90, restSeconds: 4...12, napAfterSeconds: 120,
         ignoreChance: 0, phrases: ["Woof!", "♥", "Misty is happy"])
 
     public static let all = [
         misty,
-        PetProfile(id: "leo", name: "Leo", walkSpeed: 75, restSeconds: 6...16, napAfterSeconds: 90,
+        PetProfile(id: "leo", name: "Leo", species: .dog, walkSpeed: 75, restSeconds: 6...16, napAfterSeconds: 90,
                    ignoreChance: 0, phrases: ["Woof!", "♥", "Leo is happy"]),
-        PetProfile(id: "millie", name: "Millie", walkSpeed: 120, restSeconds: 2...7, napAfterSeconds: 180,
-                   ignoreChance: 0, phrases: ["Yip!", "♥", "Millie wants to play"]),
-        PetProfile(id: "cymbal", name: "Cymbal", walkSpeed: 80, restSeconds: 6...18, napAfterSeconds: 90,
+        PetProfile(id: "millie", name: "Millie", species: .dog, walkSpeed: 120, restSeconds: 2...7, napAfterSeconds: 180,
+                   ignoreChance: 0, phrases: ["Yip!", "♥", "Millie wants to play"], zoomiesChance: 1.0 / 15),
+        PetProfile(id: "cymbal", name: "Cymbal", species: .dog, walkSpeed: 80, restSeconds: 6...18, napAfterSeconds: 90,
                    ignoreChance: 0, phrases: ["Woof!", "♥", "Cymbal is a good dog"]),
-        PetProfile(id: "jupiter", name: "Jupiter", walkSpeed: 100, restSeconds: 5...20, napAfterSeconds: 100,
-                   ignoreChance: 1.0 / 4, phrases: ["Meow!", "Mrrp?", "♥"]),
-        PetProfile(id: "neptune", name: "Neptune", walkSpeed: 65, restSeconds: 10...30, napAfterSeconds: 60,
-                   ignoreChance: 1.0 / 3, phrases: ["Meow.", "Purr...", "♥"]),
+        PetProfile(id: "jupiter", name: "Jupiter", species: .cat, walkSpeed: 100, restSeconds: 5...20, napAfterSeconds: 100,
+                   ignoreChance: 1.0 / 4, phrases: ["Meow!", "Mrrp?", "♥"], strokeLimit: 6),
+        PetProfile(id: "neptune", name: "Neptune", species: .cat, walkSpeed: 65, restSeconds: 10...30, napAfterSeconds: 60,
+                   ignoreChance: 1.0 / 3, phrases: ["Meow.", "Purr...", "♥"], strokeLimit: 3,
+                   zoomiesChance: 1.0 / 80, treatRefusalChance: 1.0 / 2),
     ]
 
     public static func find(_ id: String) -> PetProfile? { all.first { $0.id == id } }
 
     /// Pets that go well together, offered in the menu.
     public static let pairs = [["misty", "cymbal"], ["misty", "millie"], ["neptune", "jupiter"]].map(selection)
+
+    /// Whether this pet and `other` are one of the pairs.
+    public func isFriend(of other: PetProfile) -> Bool {
+        self != other && Self.pairs.contains { $0.contains(self) && $0.contains(other) }
+    }
 
     /// The most pets that can be on the Dock at once.
     public static let maximumTogether = 3

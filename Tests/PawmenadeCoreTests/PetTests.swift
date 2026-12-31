@@ -157,6 +157,128 @@ final class PetTests: XCTestCase {
         }
     }
 
+    // MARK: Strokes, throws and zoomies
+
+    func testAStrokeStopsAWalkAndPleasesTheDog() {
+        while pet.pose != .walk { step() }
+        XCTAssertEqual(pet.stroke(), "♥")
+        step()
+        XCTAssertEqual(pet.pose, .happy)
+        XCTAssertTrue(pet.isMoving)
+        run(seconds: 3)
+        XCTAssertNotEqual(pet.pose, .happy)
+        for _ in 0..<50 { XCTAssertEqual(pet.stroke(), "♥") }
+    }
+
+    func testNeptuneHasHadEnoughAfterThreeStrokesButForgets() {
+        pet = Pet(x: 400, size: 96, profile: PetProfile.find("neptune")!)
+        for _ in 0..<2 {
+            XCTAssertEqual((0..<4).map { _ in pet.stroke() }, ["Purr...", "Purr...", "Purr...", "..."])
+            let start = pet.x
+            run(seconds: 2)
+            XCTAssertGreaterThan(abs(pet.x - start), 100, "walks off")
+            run(seconds: 60)
+            while !pet.isOnGround || pet.pose == .walk { step() }
+        }
+    }
+
+    func testAStrokeDoesNotWakeANappingDog() {
+        run(seconds: 1, mode: .focus)
+        XCTAssertEqual(pet.stroke(), "♥")
+        step(mode: .focus)
+        XCTAssertEqual(pet.pose, .sleep)
+    }
+
+    func testAThrownDogBouncesAndStaysOnTheDockAndTheScreen() {
+        for speed in [CGVector(dx: 3_000, dy: 3_000), CGVector(dx: -3_000, dy: 500), CGVector(dx: 700, dy: -900), CGVector(dx: 0, dy: 5_000)] {
+            for height in [98, 400, 990] as [CGFloat] {
+                pet.carry(to: CGPoint(x: 600, y: height), walkways: [dock(span)])
+                pet.drop(speed: speed)
+                var landings = 0, wasOnGround = false
+                for _ in 0..<(30 * 8) {
+                    step(mode: .focus)
+                    XCTAssertTrue((348...852).contains(pet.x))
+                    XCTAssertLessThanOrEqual(50 + pet.height + 96, 1_000)
+                    if pet.height == 0 && !wasOnGround { landings += 1 }
+                    wasOnGround = pet.height == 0
+                }
+                XCTAssertGreaterThan(landings, 0)
+                XCTAssertEqual(pet.pose, .sleep)
+                XCTAssertFalse(pet.isMoving)
+            }
+        }
+    }
+
+    func testAGentleDropGoesStraightDown() {
+        pet.carry(to: CGPoint(x: 600, y: 500), walkways: [dock(span)])
+        pet.drop(speed: CGVector(dx: 200, dy: 0))
+        while !pet.isOnGround { step(mode: .focus) }
+        step(mode: .focus)
+        XCTAssertEqual(pet.x, 600)
+        XCTAssertEqual(pet.height, 0)
+        XCTAssertEqual(pet.pose, .sleep)
+    }
+
+    func testPickingUpAThrownDogStopsIt() {
+        pet.carry(to: CGPoint(x: 600, y: 500), walkways: [dock(span)])
+        pet.drop(speed: CGVector(dx: 1_000, dy: 500))
+        run(seconds: 0.2)
+        pet.carry(to: CGPoint(x: 500, y: 500), walkways: [dock(span)])
+        run(seconds: 1)
+        XCTAssertEqual(pet.x, 500)
+        XCTAssertEqual(pet.height, 402)
+    }
+
+    func testZoomiesReachBothEndsThenStop() {
+        pet.startZoomies()
+        XCTAssertTrue(pet.isMoving)
+        var ends = Set<CGFloat>(), ran = 0
+        for _ in 0..<(30 * 10) {
+            step()
+            if pet.isRunning { ran += 1 }
+            if pet.x == 348 || pet.x == 852 { ends.insert(pet.x) }
+        }
+        XCTAssertEqual(ends, [348, 852])
+        XCTAssertGreaterThan(ran, 60)
+        XCTAssertFalse(pet.isRunning)
+    }
+
+    func testFocusShortDocksAndHandsStopZoomies() {
+        pet.startZoomies()
+        run(seconds: 0.5)
+        run(seconds: 0.1, mode: .focus)
+        XCTAssertEqual(pet.pose, .sleep)
+        run(seconds: 1)
+        XCTAssertFalse(pet.isRunning)
+
+        pet.startZoomies()
+        run(seconds: 0.5)
+        pet.carry(to: CGPoint(x: 600, y: 300), walkways: [dock(span)])
+        pet.drop()
+        run(seconds: 2)
+        XCTAssertFalse(pet.isRunning)
+
+        pet.startZoomies()
+        for _ in 0..<60 {
+            step(span: 550...700)
+            XCTAssertFalse(pet.isRunning)
+        }
+    }
+
+    func testPlayfulPetsSometimesDashByThemselves() {
+        func dashes(isPlayful: Bool) -> Int {
+            var count = 0
+            for _ in 0..<(30 * 3_600) {
+                pet.update(elapsed: 1.0 / 30, walkways: [dock(span)], isPlayful: isPlayful, mode: .free, idleSeconds: 0, using: &random)
+                if pet.isRunning { count += 1 }
+            }
+            return count
+        }
+        XCTAssertGreaterThan(dashes(isPlayful: true), 0)
+        run(seconds: 10)
+        XCTAssertEqual(dashes(isPlayful: false), 0)
+    }
+
     // MARK: Pets together
 
     private func stepTogether(_ pets: inout [Pet], span: ClosedRange<CGFloat>, mode: Pet.Mode = .free) {

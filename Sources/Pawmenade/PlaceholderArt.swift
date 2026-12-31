@@ -25,7 +25,7 @@ private func placeholderArt(_ pose: Pose) -> [[String]] {
             body + ["...BB....BB.....", "...BB....BB.....", "...WW....WW....."],
             body + ["..BBB...BBB.....", "..B.B...B.B.....", "..W.W...W.W....."],
         ]
-    case .sit:
+    case .sit, .happy:
         let top = [
             "........DBB.....",
             "........DBKB....",

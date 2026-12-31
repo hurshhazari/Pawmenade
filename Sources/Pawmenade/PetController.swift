@@ -3,10 +3,12 @@ import PawmenadeCore
 
 /// One pet on the screen: its window, art, movement and speech.
 final class PetController {
-    private(set) var pet: Pet
-    /// Called when a click or drag starts the pet moving.
+    var pet: Pet
+    /// Called when the user starts the pet moving.
     var onStartMoving: () -> Void = {}
     var onClick: () -> Void = {}
+    /// Called when the user touches the pet in any way.
+    var onTouch: () -> Void = {}
     /// Where this pet can stand, for dragging.
     var walkways: () -> [Walkway] = { [] }
 
@@ -23,21 +25,13 @@ final class PetController {
     init(profile: PetProfile, x: CGFloat, size: CGFloat, menu: NSMenu) {
         pet = Pet(x: x, size: size, profile: profile)
         view = PetView(frame: .zero)
-        panel = NSPanel(contentRect: .zero, styleMask: [.borderless, .nonactivatingPanel], backing: .buffered, defer: false)
-        panel.isReleasedWhenClosed = false
-        panel.isOpaque = false
-        panel.backgroundColor = .clear
-        panel.hasShadow = false
-        panel.hidesOnDeactivate = false
-        panel.level = .statusBar                                     // above the Dock and normal windows
-        // Same pet on every desktop, but not over full-screen apps.
-        panel.collectionBehavior = [.canJoinAllSpaces, .stationary, .fullScreenNone]
+        panel = makeOverlayPanel(showing: view)
 
         view.menu = menu
-        view.onClick = { [weak self] in self?.onClick() }
+        view.onClick = { [weak self] in self?.onTouch(); self?.onClick() }
+        view.onStroke = { [weak self] in self?.stroke() }
         view.onDrag = { [weak self] point in self?.carry(to: point) }
-        view.onDrop = { [weak self] in self?.pet.drop() }
-        panel.contentView = view
+        view.onDrop = { [weak self] speed in self?.pet.drop(speed: speed) }
         show(profile)
     }
 
@@ -67,15 +61,20 @@ final class PetController {
     }
 
     func update(elapsed: Double, now: Date, walkways: [Walkway], others: [Pet], canRoam: Bool,
-                mode: Pet.Mode, idleSeconds: Double) {
+                isPlayful: Bool, mode: Pet.Mode, idleSeconds: Double) {
         let oldPose = pet.pose
         pet.update(elapsed: elapsed, walkways: walkways, others: others, canRoam: canRoam,
-                   mode: mode, idleSeconds: idleSeconds, using: &random)
+                   isPlayful: isPlayful, mode: mode, idleSeconds: idleSeconds, using: &random)
         guard let ground = pet.ground(in: walkways) else { return }
         poseClock = pet.pose == oldPose ? poseClock + elapsed : 0
 
         let strip = frames[pet.pose] ?? []
-        let frameRate = pet.pose == .walk ? Configuration.walkFrameRate : Configuration.restingFrameRate
+        let frameRate: Double
+        switch pet.pose {
+        case .walk:        frameRate = Configuration.walkFrameRate * Double(min(pet.pace, 2))
+        case .happy:       frameRate = Configuration.happyFrameRate
+        case .sit, .sleep: frameRate = Configuration.restingFrameRate
+        }
         if !strip.isEmpty { view.image = strip[Int(poseClock * frameRate) % strip.count] }
         view.facingLeft = pet.facingLeft
         if view.speech != nil && now > speechEnds { view.speech = nil }
@@ -104,7 +103,15 @@ final class PetController {
         say(reply, for: 2)
     }
 
+    private func stroke() {
+        guard let reply = pet.stroke() else { return }
+        onTouch()
+        onStartMoving()
+        say(reply, for: 2)
+    }
+
     private func carry(to point: NSPoint) {
+        onTouch()
         pet.carry(to: point, walkways: walkways())
         onStartMoving()
     }

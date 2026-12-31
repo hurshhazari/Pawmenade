@@ -34,6 +34,8 @@ struct SettingsView: View {
             }
             Toggle("Walk between screens", isOn: $store.settings.walksBetweenScreens)
             note("Works where your screens meet side by side. You can always drag a pet to another screen.")
+            Toggle("Playful surprises", isOn: $store.settings.hasSurprises)
+            note("Now and then, your pets race about, meet each other or get into mischief. Never during focus.")
 
             Divider().padding(.vertical, 6)
 

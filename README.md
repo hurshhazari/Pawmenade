@@ -23,9 +23,19 @@ Pawmenade is at an early stage. It is written in Swift and AppKit, with no third
 - Shares the Dock with up to two others. Pets walk past each other, but find their own spots to rest.
 - Hops and shows a speech bubble when you click. The cats sometimes just answer "...".
 - Visits your other screens. Where two screens meet side by side, your pet sometimes walks across, jumping up or dropping down if one sits lower. On a screen without the Dock, pets walk along the bottom edge. If you disconnect a screen, its pets return to the Dock.
-- Can be picked up and dropped with the mouse, including onto another screen.
+- Can be picked up and dropped with the mouse, including onto another screen. Let go mid-swing and your pet flies, bounces and shakes itself off.
 - Greets you at different times of day.
 - Stays out of full-screen apps, and hides for an hour when you ask. Focus sessions keep running while your pet is hidden.
+
+### Playing
+
+- **Stroke your pet** by moving the cursor back and forth over it, without clicking. Dogs never get tired of it. Jupiter has had enough after six strokes, and Neptune after three.
+- **Give a Treat**, in the menu, drops a biscuit for your pets to race to. Neptune may turn it down.
+- **Play Ball**, in the menu, brings out a ball. Drag it and let go mid-swing to throw it. Dogs bring it back, and cats just watch.
+
+Pets also play by themselves now and then. They race from end to end, especially when a break starts. They meet nose to nose, and dogs may chase each other. Cats have been known to push a mug off the Dock; click the cat to stop it. When a focus session starts, two pets that go well together nap side by side. You can turn all of this off in Settings.
+
+Games stop during focus sessions.
 
 The **Pets** menu shows a single pet or a pair that goes well together. For any other mix, use Settings.
 
@@ -36,6 +46,7 @@ To change pets, start or stop a focus session, hide your pet, open Settings or q
 - **Pets.** Tick one to three pets to show them now. Click **Make Default** to have the same ones appear each time Pawmenade opens.
 - **Size and walking speed.** Each pet has its own pace, and this makes all of them slower or faster.
 - **Walk between screens.** Turn this off to keep each pet on its current screen. You can still drag pets across. With the Dock on the left or right, pets don't cross by themselves.
+- **Playful surprises.** Turn this off to stop pets racing about, meeting and getting into mischief by themselves. Strokes, treats and the ball still work.
 - **Focus and break times.** The defaults are 25 and 5 minutes.
 - **Mute sounds.** A short sound plays when a focus session or break ends, unless you mute it.
 - **Dock width.** macOS doesn't tell apps how wide the Dock is, so Pawmenade estimates it. Adjust this if your pet stops short of the Dock's ends or walks past them.
@@ -66,7 +77,7 @@ swift test
 
 ## Privacy
 
-Pawmenade makes no network requests and has no accounts or analytics. To know when to nap, it asks macOS how long it has been since the last input. It doesn't read what you type. To find the Dock's edges, it reads the Dock's settings and counts the open apps. This needs no special permission.
+Pawmenade makes no network requests and has no accounts or analytics. To know when to nap, it asks macOS how long it has been since the last input. It doesn't read what you type. To find the Dock's edges, it reads the Dock's settings and counts the open apps. It follows the cursor to notice strokes over your pet, and to tell when a hidden Dock opens. None of this needs special permission.
 
 ## Project files
 
@@ -75,8 +86,8 @@ Pawmenade makes no network requests and has no accounts or analytics. To know wh
 | `Sources/Pawmenade/` | The app: window, menu, drawing and mouse input |
 | `Sources/PawmenadeCore/` | The pets and their behaviour, kept separate from the interface so it can be tested |
 | `Tests/PawmenadeCoreTests/` | Unit tests for the behaviour |
-| `Resources/` | `Info.plist` and each pet's sprites, copied into the app at build time |
-| `Scripts/` | One drawing script for each pet, and the tools they share |
+| `Resources/` | `Info.plist` and the sprites of the pets and toys, copied into the app at build time |
+| `Scripts/` | One drawing script for each pet, one for the toys, and the tools they share |
 | `build.sh` | Builds, signs (ad hoc) and opens the app |
 
 Animation speed and other values that aren't in Settings are in `Sources/Pawmenade/Configuration.swift`. Each pet's habits are in `Sources/PawmenadeCore/PetProfile.swift`. Run `bash build.sh` again after changing them.
@@ -104,7 +115,7 @@ Make changes in the scripts, not in the PNG files, because running a script over
 ### Adding a pet
 
 1. Copy one of the scripts, change the drawings, and change the name in its last line. Run it to create `Resources/sprites/<name>/`.
-2. Add the pet to `PetProfile.all` in `Sources/PawmenadeCore/PetProfile.swift`, using the folder name as its `id`. Its speed, rest times, nap delay and phrases are set there too. The pairs in the menu are in `PetProfile.pairs`.
+2. Add the pet to `PetProfile.all` in `Sources/PawmenadeCore/PetProfile.swift`, using the folder name as its `id`. Its speed, rest times, nap delay and phrases are set there too, along with how it takes to strokes, treats and racing about. The pairs in the menu are in `PetProfile.pairs`.
 3. Run `swift test`, which checks that every pet has all its images, then `bash build.sh`.
 
 ### Using your own sprites
@@ -115,11 +126,12 @@ You can also replace the files in a pet's folder with your own art:
 | --- | --- | --- | --- |
 | `walk.png` | 4 | 192 × 48 px | Walking |
 | `sit.png` | 4 | 192 × 48 px | Sitting, wagging and blinking |
+| `happy.png` | 4 | 192 × 48 px | Enjoying a stroke or a treat |
 | `sleep.png` | 2 | 96 × 48 px | Sleeping |
 | `icon.png` | 1 | 18 × 18 px | Face in the menu bar |
 | `icon@2x.png` | 1 | 36 × 36 px | The same face, for Retina displays |
 
-For the walk, sit and sleep files:
+For the walk, sit, happy and sleep files:
 
 - Put the frames side by side in one row. Each frame must be a square as tall as the image.
 - Draw the pet facing right. The app flips it when it walks left.
@@ -129,6 +141,8 @@ For the walk, sit and sleep files:
 If a file is missing, the app uses a simple built-in dog for that pose, or 🐕 for the menu bar icon.
 
 ## Contributing
+
+To see a surprise without waiting for one, quit the app and run `open Pawmenade.app --args -surprise zoomies`. You can also use `crime`, which needs a cat, or `meeting`, which needs two pets. To choose the pets, add `-defaultPets '(misty, jupiter)'`.
 
 Before opening a pull request, run `swift test`, then `bash build.sh`, and try your change in the running app. Please describe what you checked by hand. Don't commit `Pawmenade.app` or personal photos.
 

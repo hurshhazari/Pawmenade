@@ -53,6 +53,7 @@ def sheets(head, eyes_open, eyes_shut, ear_down, ear_bounce, walk, sit, tail_mid
             frame(sit, tail_up, head_y=3),
             frame(sit, tail_in, head_y=3, eyes=eyes_shut),
         ],
+        "happy": [frame(sit, tail, head_y=3, eyes=eyes_shut) for tail in (tail_middle, tail_up, tail_middle, tail_in)],
         "sleep": [frame(body, head_y=19, eyes=eyes_shut) for body in sleep],
         "icon": [stack([icon_small], 18)],
         "icon@2x": [stack(move([*icon_edges, head, eyes_open, ear_down], *icon_offset), 36)],

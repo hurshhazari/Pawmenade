@@ -2,12 +2,18 @@ import AppKit
 import PawmenadeCore
 import SwiftUI
 
-/// Runs the app: owns the pets, the menu, the focus timer and the animation timer.
-final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
+/// Runs the app: owns the pets, their games, the menu, the focus timer and the animation timer.
+final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, NSMenuItemValidation {
     private let store = SettingsStore()
     private var settings: AppSettings { store.settings }
     private var petSize: CGFloat { CGFloat(settings.size.rawValue) }
     private var controllers: [PetController] = []
+    private var play = Play()
+    private let toyController = ToyController()
+    private var random = SystemRandomNumberGenerator()
+    /// For testing: `open Pawmenade.app --args -surprise zoomies` (or crime, or meeting).
+    private var requestedSurprise = UserDefaults.standard.string(forKey: "surprise")
+    private var requestedSurpriseAt = Date().addingTimeInterval(3)
     private var settingsWindow: NSWindow?
     private var statusItem: NSStatusItem!
     private let menu = NSMenu()
@@ -15,6 +21,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
     private let startFocusItem = NSMenuItem(title: "Start Focus", action: #selector(startFocus), keyEquivalent: "")
     private let stopItem = NSMenuItem(title: "Stop", action: #selector(stopTimer), keyEquivalent: "")
     private let petItem = NSMenuItem(title: "Pets", action: nil, keyEquivalent: "")
+    private let ballItem = NSMenuItem(title: "", action: #selector(toggleBall), keyEquivalent: "")
     private let hideItem = NSMenuItem(title: "", action: #selector(hidePet), keyEquivalent: "")
     private let showItem = NSMenuItem(title: "", action: #selector(showPet), keyEquivalent: "")
     private var timer: Timer?
@@ -35,6 +42,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         applySettings()
         store.onChange = { [weak self] in self?.applySettings() }
 
+        toyController.onDrag = { [weak self] in self?.carryBall(to: $0) }
+        toyController.onDrop = { [weak self] in self?.play.dropBall(speed: $0) }
+
         startTimer(interval: Configuration.movingInterval)
     }
 
@@ -47,6 +57,12 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         menu.addItem(timeLeftItem)
         menu.addItem(startFocusItem)
         menu.addItem(stopItem)
+        menu.addItem(.separator())
+        let treatItem = NSMenuItem(title: "Give a Treat", action: #selector(giveTreat), keyEquivalent: "")
+        treatItem.target = self
+        ballItem.target = self
+        menu.addItem(treatItem)
+        menu.addItem(ballItem)
         menu.addItem(.separator())
         hideItem.target = self
         showItem.target = self
@@ -92,6 +108,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
 
     /// Keeps the pets that stay, and lets new ones take the places of those that leave.
     private func updateControllers() {
+        if store.pets != controllers.map(\.pet.profile) { play.end() }
         var leaving = controllers.filter { !store.pets.contains($0.pet.profile) }
         controllers = store.pets.enumerated().map { index, profile in
             if let staying = controllers.first(where: { $0.pet.profile == profile }) { return staying }
@@ -111,6 +128,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
                                        size: petSize, menu: menu)
         controller.onStartMoving = { [weak self] in self?.startTimer(interval: Configuration.movingInterval) }
         controller.onClick = { [weak self, weak controller] in controller.map { self?.clicked($0) } }
+        controller.onTouch = { [weak self, weak controller] in
+            guard let self, let index = self.controllers.firstIndex(where: { $0 === controller }) else { return }
+            self.play.interrupt(pet: index)
+        }
         controller.walkways = { [weak self, weak controller] in
             guard let self, let index = self.controllers.firstIndex(where: { $0 === controller }) else { return [] }
             return self.walkways(for: index)
@@ -173,6 +194,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         }
 
         let isQuiet = quiet.isActive(at: Date())
+        ballItem.title = play.isPlayingBall ? "Put the Ball Away" : "Play Ball"
         hideItem.isHidden = isQuiet
         showItem.isHidden = !isQuiet
     }
@@ -182,6 +204,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
     @objc private func startFocus() {
         pomodoro.startFocus(at: Date())
         controllers.first?.say("Focus time!", for: 4)
+        if settings.hasSurprises { withPets { play, pets, walkways in play.settleFriends(&pets, walkways: walkways) } }
+        startTimer(interval: Configuration.movingInterval)
     }
 
     @objc private func stopTimer() {
@@ -195,6 +219,58 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         case .focus:   return .focus
         case .onBreak: return .onBreak
         }
+    }
+
+    // MARK: Games
+
+    /// Pets nap during focus sessions, and can't be seen in quiet mode.
+    func validateMenuItem(_ item: NSMenuItem) -> Bool {
+        guard item.action == #selector(giveTreat) || item.action == #selector(toggleBall) else { return true }
+        return pomodoro.phase != .focus && !quiet.isActive(at: Date())
+    }
+
+    @objc private func giveTreat() {
+        withPets { play, pets, walkways in play.giveTreat(to: pets, walkways: walkways, using: &random) }
+        startTimer(interval: Configuration.movingInterval)
+    }
+
+    @objc private func toggleBall() {
+        if play.isPlayingBall {
+            play.end()
+        } else {
+            withPets { play, pets, walkways in play.startBall(with: pets, walkways: walkways) }
+        }
+        startTimer(interval: Configuration.movingInterval)
+    }
+
+    private func carryBall(to point: NSPoint) {
+        withPets { play, _, walkways in play.carryBall(to: point, walkways: walkways) }
+        startTimer(interval: Configuration.movingInterval)
+    }
+
+    /// Lets a game read and change the pets.
+    private func withPets<Result>(_ change: (inout Play, inout [Pet], [[Walkway]]) -> Result) -> Result {
+        var pets = controllers.map(\.pet)
+        let result = change(&play, &pets, controllers.indices.map(walkways))
+        for (controller, pet) in zip(controllers, pets) { controller.pet = pet }
+        return result
+    }
+
+    private func updatePlay(elapsed: Double, now: Date, idleSeconds: Double) {
+        if let name = requestedSurprise, now > requestedSurpriseAt {
+            if let surprise = Play.Surprise(rawValue: name) {
+                if withPets({ play, pets, walkways in play.start(surprise, pets: &pets, walkways: walkways) }) { requestedSurprise = nil }
+            } else {
+                if name == "zoomies" { controllers.forEach { $0.pet.startZoomies() } }
+                requestedSurprise = nil
+            }
+        }
+        let lines = withPets { play, pets, walkways in
+            play.update(elapsed: elapsed, now: now, pets: &pets, walkways: walkways, mode: petMode,
+                        hasSurprises: settings.hasSurprises, idleSeconds: idleSeconds, using: &random)
+        }
+        for line in lines { controllers[line.pet].say(line.text, for: 2) }
+        toyController.show(play.toy)
     }
 
     // MARK: The Dock
@@ -254,6 +330,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         let phaseChanged = pomodoro.update(now: now)
         if quiet.isActive(at: now) {
             controllers.forEach { $0.setShown(false) }
+            play.end()
+            toyController.show(nil)
             startTimer(interval: Configuration.hiddenInterval)
             return
         }
@@ -261,6 +339,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         updateDock(elapsed: elapsed, now: now)
         if phaseChanged {
             controllers.first?.say(pomodoro.phase == .onBreak ? "Break time!" : "Break's over!", for: 10)
+            if pomodoro.phase == .onBreak && settings.hasSurprises { controllers.forEach { $0.pet.startZoomies() } }
             if !settings.isMuted { NSSound(named: Configuration.timerSound)?.play() }
         }
         let anyInput = CGEventType(rawValue: ~0)!
@@ -268,11 +347,13 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         for (index, controller) in controllers.enumerated() {
             let others = controllers.filter { $0 !== controller }.map(\.pet)
             controller.update(elapsed: elapsed, now: now, walkways: walkways(for: index), others: others,
-                              canRoam: settings.walksBetweenScreens && dock.side == .bottom, mode: petMode, idleSeconds: idleSeconds)
+                              canRoam: settings.walksBetweenScreens && dock.side == .bottom,
+                              isPlayful: settings.hasSurprises, mode: petMode, idleSeconds: idleSeconds)
         }
+        updatePlay(elapsed: elapsed, now: now, idleSeconds: idleSeconds)
         greetIfNeeded()
 
-        let isMoving = hiddenDock.isSliding || controllers.contains { $0.pet.isMoving }
+        let isMoving = hiddenDock.isSliding || play.toy?.isMoving == true || controllers.contains { $0.pet.isMoving }
         startTimer(interval: isMoving ? Configuration.movingInterval : Configuration.restingInterval)
     }
 

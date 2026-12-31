@@ -1,5 +1,13 @@
 import CoreGraphics
 
+extension ClosedRange where Bound == CGFloat {
+    /// The nearest value to `value` that keeps something `width` wide inside the range.
+    func clamp(_ value: CGFloat, width: CGFloat) -> CGFloat {
+        guard upperBound - lowerBound > width else { return (lowerBound + upperBound) / 2 }
+        return Swift.min(Swift.max(value, lowerBound + width / 2), upperBound - width / 2)
+    }
+}
+
 /// Where pets can stand on one screen: on the Dock, or along the bottom edge of a screen without it.
 public struct Walkway: Equatable {
     /// The display's number, which stays the same when other screens come and go.

@@ -28,6 +28,8 @@ public struct AppSettings: Equatable {
     public var speed = Speed.normal
     /// Whether pets walk to other screens by themselves.
     public var walksBetweenScreens = true
+    /// Whether pets sometimes play by themselves.
+    public var hasSurprises = true
     public var isMuted = false
     public var focusMinutes = 25
     public var breakMinutes = 5
@@ -44,6 +46,7 @@ public struct AppSettings: Equatable {
         size = (defaults.object(forKey: "size") as? Int).flatMap(Size.init) ?? size
         speed = defaults.string(forKey: "speed").flatMap(Speed.init) ?? speed
         walksBetweenScreens = defaults.object(forKey: "walksBetweenScreens") as? Bool ?? walksBetweenScreens
+        hasSurprises = defaults.object(forKey: "hasSurprises") as? Bool ?? hasSurprises
         isMuted = defaults.object(forKey: "isMuted") as? Bool ?? isMuted
         focusMinutes = number("focusMinutes", in: Self.focusRange) ?? focusMinutes
         breakMinutes = number("breakMinutes", in: Self.breakRange) ?? breakMinutes
@@ -55,6 +58,7 @@ public struct AppSettings: Equatable {
         defaults.set(size.rawValue, forKey: "size")
         defaults.set(speed.rawValue, forKey: "speed")
         defaults.set(walksBetweenScreens, forKey: "walksBetweenScreens")
+        defaults.set(hasSurprises, forKey: "hasSurprises")
         defaults.set(isMuted, forKey: "isMuted")
         defaults.set(focusMinutes, forKey: "focusMinutes")
         defaults.set(breakMinutes, forKey: "breakMinutes")
