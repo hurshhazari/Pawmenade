@@ -1,0 +1,12 @@
+# Build output
+DogPet.app/
+.build/
+
+# Local notes for coding assistants
+CLAUDE.md
+
+# Private photos used as a drawing reference
+reference/
+
+# macOS
+.DS_Store
