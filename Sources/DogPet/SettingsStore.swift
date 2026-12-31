@@ -5,12 +5,12 @@ import Foundation
 final class SettingsStore: ObservableObject {
     var onChange: () -> Void = {}
 
-    /// The pet on screen now. It starts as the default pet and isn't saved.
-    @Published var pet = PetProfile.misty {
-        didSet { if pet != oldValue { onChange() } }
+    /// The pets on screen now. They start as the default pets and aren't saved.
+    @Published var pets = [PetProfile.misty] {
+        didSet { if pets != oldValue { onChange() } }
     }
 
-    init() { pet = settings.defaultPet }
+    init() { pets = settings.defaultPets }
 
     @Published var settings = AppSettings(from: .standard) {
         didSet {

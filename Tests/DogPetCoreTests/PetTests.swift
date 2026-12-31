@@ -145,4 +145,49 @@ final class PetTests: XCTestCase {
             XCTAssertEqual(abs(pet.x - start), profile.walkSpeed * 0.16, accuracy: 0.001, profile.name)
         }
     }
+
+    // MARK: Pets together
+
+    private func stepTogether(_ pets: inout [Pet], span: ClosedRange<CGFloat>, mode: Pet.Mode = .free) {
+        for index in pets.indices {
+            let others = pets.indices.filter { $0 != index }.map { pets[$0].restPoint }
+            pets[index].update(elapsed: 1.0 / 30, span: span, others: others, mode: mode, idleSeconds: 0, using: &random)
+        }
+    }
+
+    private func smallestGap(_ pets: [Pet]) -> CGFloat {
+        let places = pets.map(\.x).sorted()
+        return zip(places.dropFirst(), places).map { $0 - $1 }.min()!
+    }
+
+    private func threePets(at x: CGFloat) -> [Pet] {
+        PetProfile.all.prefix(3).map { Pet(x: x, size: 96, profile: $0) }
+    }
+
+    func testRestingPetsDoNotOverlap() {
+        var pets = threePets(at: 600)
+        for _ in 0..<(30 * 1200) {
+            stepTogether(&pets, span: 0...1200)
+            if !pets.contains(where: \.isMoving) { XCTAssertGreaterThan(smallestGap(pets), 95.9) }
+        }
+    }
+
+    func testPetsDoNotSleepOnTopOfEachOtherWhenFocusStarts() {
+        for _ in 0..<200 {
+            var pets = threePets(at: 600)
+            for _ in 0..<Int.random(in: 1...900, using: &random) { stepTogether(&pets, span: 0...1200) }
+            for _ in 0..<(30 * 30) { stepTogether(&pets, span: 0...1200, mode: .focus) }
+            XCTAssertTrue(pets.allSatisfy { $0.pose == .sleep })
+            XCTAssertGreaterThan(smallestGap(pets), 95.9)
+        }
+    }
+
+    func testPetsSettleOnADockTooShortForAll() {
+        for width in stride(from: 50, through: 400, by: 25) {
+            var pets = threePets(at: CGFloat(width) / 2)
+            for _ in 0..<(30 * 30) { stepTogether(&pets, span: 0...CGFloat(width), mode: .focus) }
+            XCTAssertFalse(pets.contains(where: \.isMoving), "width \(width)")
+            if width > 150 { XCTAssertGreaterThan(smallestGap(pets), 10, "width \(width)") }
+        }
+    }
 }

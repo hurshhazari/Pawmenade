@@ -18,7 +18,7 @@ final class AppSettingsTests: XCTestCase {
 
     func testSavedSettingsComeBack() {
         var settings = AppSettings()
-        settings.defaultPet = PetProfile.find("neptune")!
+        settings.defaultPets = PetProfile.pairs[2]
         settings.size = .large
         settings.speed = .slow
         settings.isMuted = true

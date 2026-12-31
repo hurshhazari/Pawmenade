@@ -1,6 +1,6 @@
 # DogPet
 
-A small native macOS app that puts a pixel-art dog or cat at the bottom of your screen, on top of the Dock. Choose from six pets, all based on real ones.
+A small native macOS app that puts a pixel-art dog or cat at the bottom of your screen, on top of the Dock. Choose from six pets, all based on real ones, and show up to three together.
 
 | | Pet | Habits |
 | --- | --- | --- |
@@ -20,16 +20,19 @@ DogPet is at an early stage. It is written in Swift and AppKit, with no third-pa
 - Strolls along the top of the Dock, stopping to sit and rest. If your Dock is hidden, your pet walks along the bottom of the screen and moves up when it opens. If it's on the left or right, your pet sits in the corner beside it.
 - Keeps you company while you work. Start a focus session and your pet naps beside you, then walks around during your break. Click your pet to see how long is left.
 - Falls asleep when you haven't touched the Mac for one to three minutes, depending on the pet.
+- Shares the Dock with up to two others. Pets walk past each other, but find their own spots to rest.
 - Hops and shows a speech bubble when you click. The cats sometimes just answer "...".
 - Can be picked up and dropped with the mouse.
 - Greets you at different times of day.
 - Stays out of full-screen apps, and hides for an hour when you ask. Focus sessions keep running while your pet is hidden.
 
+The **Pets** menu shows a single pet or a pair that goes well together. For any other mix, use Settings.
+
 To change pets, start or stop a focus session, hide your pet, open Settings or quit, click the pet's face in the menu bar or right-click the pet on the Dock.
 
 ## Settings
 
-- **Pet and default pet.** "Pet" changes who is on the Dock now. "Default pet" is who appears each time DogPet opens.
+- **Pets.** Tick one to three pets to show them now. Click **Make Default** to have the same ones appear each time DogPet opens.
 - **Size and walking speed.** Each pet has its own pace, and this makes all of them slower or faster.
 - **Focus and break times.** The defaults are 25 and 5 minutes.
 - **Mute sounds.** A short sound plays when a focus session or break ends, unless you mute it.
@@ -99,7 +102,7 @@ Make changes in the scripts, not in the PNG files, because running a script over
 ### Adding a pet
 
 1. Copy one of the scripts, change the drawings, and change the name in its last line. Run it to create `Resources/sprites/<name>/`.
-2. Add the pet to `PetProfile.all` in `Sources/DogPetCore/PetProfile.swift`, using the folder name as its `id`. Its speed, rest times, nap delay and phrases are set there too.
+2. Add the pet to `PetProfile.all` in `Sources/DogPetCore/PetProfile.swift`, using the folder name as its `id`. Its speed, rest times, nap delay and phrases are set there too. The pairs in the menu are in `PetProfile.pairs`.
 3. Run `swift test`, which checks that every pet has all its images, then `bash build.sh`.
 
 ### Using your own sprites

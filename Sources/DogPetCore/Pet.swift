@@ -26,6 +26,8 @@ public struct Pet {
     private var restSeconds: ClosedRange<Double>
     private var restRemaining: Double
 
+    /// Where the pet is resting or about to rest.
+    public var restPoint: CGFloat { destination ?? x }
     public var isOnGround: Bool { !isHeld && height == 0 }
     public var isMoving: Bool { !isOnGround || fallSpeed > 0 || pose == .walk }
 
@@ -37,17 +39,23 @@ public struct Pet {
         restRemaining = profile.restSeconds.lowerBound
     }
 
-    /// Moves the pet forward in time by `elapsed` seconds. `span` is the ground it may use.
+    /// Moves the pet forward in time by `elapsed` seconds. `span` is the ground it may use,
+    /// and `others` are the rest points of the other pets, which it keeps clear of when it stops.
     public mutating func update<Random: RandomNumberGenerator>(
-        elapsed: Double, span: ClosedRange<CGFloat>, mode: Mode, idleSeconds: Double, using random: inout Random
+        elapsed: Double, span: ClosedRange<CGFloat>, others: [CGFloat] = [], mode: Mode, idleSeconds: Double, using random: inout Random
     ) {
         fall(elapsed: elapsed)
         guard isOnGround else { return }
 
-        if mode == .focus { destination = nil }   // cut a stroll short
         restSeconds = mode == .onBreak ? Self.breakRest : profile.restSeconds
         restRemaining = min(restRemaining, restSeconds.upperBound)
         returnToSpan(span)
+        let clearSpot = clearSpot(near: x, in: span, others: others)
+        if destination == nil {
+            if clearSpot != x { destination = clearSpot }   // move over
+        } else if mode == .focus && clearSpot == x {
+            destination = nil   // cut a stroll short
+        }
         if let destination {
             walk(to: destination, elapsed: elapsed, using: &random)
         } else if mode == .focus || (mode == .free && idleSeconds > profile.napAfterSeconds) {
@@ -55,7 +63,7 @@ public struct Pet {
         } else {
             pose = .sit
             restRemaining -= elapsed
-            if restRemaining <= 0 { chooseDestination(in: span, using: &random) }
+            if restRemaining <= 0 { chooseDestination(in: span, others: others, using: &random) }
         }
     }
 
@@ -101,14 +109,30 @@ public struct Pet {
     }
 
     private mutating func chooseDestination<Random: RandomNumberGenerator>(
-        in span: ClosedRange<CGFloat>, using random: inout Random
+        in span: ClosedRange<CGFloat>, others: [CGFloat], using random: inout Random
     ) {
-        let choice = clamp(.random(in: span, using: &random), to: span)
+        let choice = clearSpot(near: clamp(.random(in: span, using: &random), to: span), in: span, others: others)
         if abs(choice - x) >= size / 2 {
             destination = choice
         } else {
             restRemaining = .random(in: restSeconds, using: &random)   // too close to bother
         }
+    }
+
+    /// The closest place to `point` that doesn't overlap another pet, or `point` itself if it is already clear.
+    /// On a Dock too short for that, pets may overlap a little.
+    private func clearSpot(near point: CGFloat, in span: ClosedRange<CGFloat>, others: [CGFloat]) -> CGFloat {
+        guard !others.isEmpty else { return point }
+        // Each pet blocks at most twice the gap, so there is always room for the smaller one.
+        let room = max(0, span.upperBound - span.lowerBound - size)
+        for gap in [size, min(size, room / CGFloat(2 * others.count))] {
+            let spots = [point] + others.flatMap { [$0 - gap, $0 + gap] }
+            let clear = spots.filter { spot in
+                abs(clamp(spot, to: span) - spot) < 0.01 && others.allSatisfy { abs($0 - spot) > gap - 0.01 }
+            }
+            if let nearest = clear.min(by: { abs($0 - point) < abs($1 - point) }) { return nearest }
+        }
+        return point
     }
 
     /// Handles a Dock that got shorter or moved to another screen.

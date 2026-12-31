@@ -30,4 +30,22 @@ final class PetProfileTests: XCTestCase {
             XCTAssertEqual(Double(ignored) / 2_000, pet.ignoreChance, accuracy: 0.08, pet.name)
         }
     }
+
+    func testSelectionHasOneToThreeDifferentKnownPets() {
+        XCTAssertEqual(PetProfile.selection(from: []), [.misty])
+        XCTAssertEqual(PetProfile.selection(from: ["rex"]), [.misty])
+        XCTAssertEqual(PetProfile.selection(from: ["leo", "rex", "leo", "millie", "cymbal", "misty"]).map(\.id),
+                       ["leo", "millie", "cymbal"])
+        XCTAssertTrue(PetProfile.pairs.allSatisfy { $0.count == 2 })
+    }
+
+    func testTogglingNeverLeavesNoPetsOrTooMany() {
+        var pets = [PetProfile.misty]
+        pets = PetProfile.misty.toggled(in: pets)
+        XCTAssertEqual(pets, [.misty])
+        for pet in PetProfile.all.dropFirst() { pets = pet.toggled(in: pets) }
+        XCTAssertEqual(pets.map(\.id), ["misty", "leo", "millie"])
+        pets = PetProfile.misty.toggled(in: pets)
+        XCTAssertEqual(PetProfile.names(of: pets), "Leo and Millie")
+    }
 }

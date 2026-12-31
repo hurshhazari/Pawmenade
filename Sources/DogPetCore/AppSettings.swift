@@ -22,8 +22,8 @@ public struct AppSettings: Equatable {
     public static let breakRange = 1...60
     public static let dockAdjustmentRange = -200...200
 
-    /// The pet shown when the app opens.
-    public var defaultPet = PetProfile.misty
+    /// The pets shown when the app opens. One to three.
+    public var defaultPets = [PetProfile.misty]
     public var size = Size.medium
     public var speed = Speed.normal
     public var isMuted = false
@@ -38,7 +38,7 @@ public struct AppSettings: Equatable {
         func number(_ key: String, in range: ClosedRange<Int>) -> Int? {
             (defaults.object(forKey: key) as? Int).flatMap { range.contains($0) ? $0 : nil }
         }
-        defaultPet = defaults.stringArray(forKey: "defaultPets")?.first.flatMap(PetProfile.find) ?? defaultPet
+        defaultPets = PetProfile.selection(from: defaults.stringArray(forKey: "defaultPets") ?? [])
         size = (defaults.object(forKey: "size") as? Int).flatMap(Size.init) ?? size
         speed = defaults.string(forKey: "speed").flatMap(Speed.init) ?? speed
         isMuted = defaults.object(forKey: "isMuted") as? Bool ?? isMuted
@@ -48,7 +48,7 @@ public struct AppSettings: Equatable {
     }
 
     public func save(to defaults: UserDefaults) {
-        defaults.set([defaultPet.id], forKey: "defaultPets")   // a list, so that several pets can be saved later
+        defaults.set(defaultPets.map(\.id), forKey: "defaultPets")
         defaults.set(size.rawValue, forKey: "size")
         defaults.set(speed.rawValue, forKey: "speed")
         defaults.set(isMuted, forKey: "isMuted")

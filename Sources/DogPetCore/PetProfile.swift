@@ -1,4 +1,5 @@
 import CoreGraphics
+import Foundation
 
 /// Who a pet is and how it behaves.
 public struct PetProfile: Identifiable, Hashable {
@@ -35,6 +36,37 @@ public struct PetProfile: Identifiable, Hashable {
     ]
 
     public static func find(_ id: String) -> PetProfile? { all.first { $0.id == id } }
+
+    /// Pets that go well together, offered in the menu.
+    public static let pairs = [["misty", "cymbal"], ["misty", "millie"], ["neptune", "jupiter"]].map(selection)
+
+    /// The most pets that can be on the Dock at once.
+    public static let maximumTogether = 3
+
+    /// Turns saved ids into one to three different pets. Falls back to Misty.
+    public static func selection(from ids: [String]) -> [PetProfile] {
+        var pets: [PetProfile] = []
+        for pet in ids.compactMap(find) where !pets.contains(pet) { pets.append(pet) }
+        return pets.isEmpty ? [misty] : Array(pets.prefix(maximumTogether))
+    }
+
+    /// Whether the pet can be added to or taken out of `pets`, leaving one to three.
+    public func canToggle(in pets: [PetProfile]) -> Bool {
+        pets.contains(self) ? pets.count > 1 : pets.count < Self.maximumTogether
+    }
+
+    /// Adds the pet to `pets`, or takes it out if it is already there.
+    public func toggled(in pets: [PetProfile]) -> [PetProfile] {
+        guard canToggle(in: pets) else { return pets }
+        return pets.contains(self) ? pets.filter { $0 != self } : pets + [self]
+    }
+
+    /// For example "Misty, Leo and Millie".
+    public static func names(of pets: [PetProfile]) -> String {
+        let formatter = ListFormatter()
+        formatter.locale = Locale(identifier: "en_GB")   // the app's text is in English
+        return formatter.string(from: pets.map(\.name)) ?? ""
+    }
 
     /// What the pet says to a click, or nil if it ignores you.
     public func reply<Random: RandomNumberGenerator>(using random: inout Random) -> String? {
