@@ -2,10 +2,33 @@ import AppKit
 import ImageIO
 import PawmenadeCore
 
-/// Loads the pet's art for a pose, facing RIGHT. A missing file falls back to a built-in dog.
-func loadFrames(_ pose: Pose, of pet: PetProfile) -> [CGImage] {
-    let frames = loadStrip("\(pet.id)/\(pose.rawValue)")
-    return frames.isEmpty ? placeholderFrames(pose) : frames
+/// Loads the pet's art for every pose, facing RIGHT, with its accessories drawn on.
+/// A missing pose falls back to a built-in dog, and a missing accessory is left out.
+func loadFrames(of pet: PetProfile, wearing accessories: [String]) -> [Pose: [CGImage]] {
+    let layers = accessories.map { loadStrip("\(pet.id)/wear/\($0)") }
+    var frames: [Pose: [CGImage]] = [:]
+    var start = 0
+    for pose in Pose.allCases {
+        let art = loadStrip("\(pet.id)/\(pose.rawValue)")
+        frames[pose] = art.isEmpty ? placeholderFrames(pose) : art.enumerated().map { number, frame in
+            guard number < pose.frameCount else { return frame }
+            return stack([frame] + layers.compactMap { $0.indices.contains(start + number) ? $0[start + number] : nil })
+        }
+        start += pose.frameCount
+    }
+    return frames
+}
+
+/// Draws images on top of each other, at the size of the first.
+private func stack(_ images: [CGImage]) -> CGImage {
+    let base = images[0]
+    guard images.count > 1,
+          let context = CGContext(data: nil, width: base.width, height: base.height, bitsPerComponent: 8, bytesPerRow: 0,
+                                  space: CGColorSpace(name: CGColorSpace.sRGB)!,
+                                  bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue) else { return base }
+    context.interpolationQuality = .none
+    for image in images { context.draw(image, in: CGRect(x: 0, y: 0, width: base.width, height: base.height)) }
+    return context.makeImage() ?? base
 }
 
 /// Loads a horizontal strip of square frames from the sprites folder. Empty if the file is missing.

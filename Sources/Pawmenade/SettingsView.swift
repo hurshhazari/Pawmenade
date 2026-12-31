@@ -3,7 +3,33 @@ import PawmenadeCore
 import SwiftUI
 
 struct SettingsView: View {
+    let store: SettingsStore
+
+    var body: some View {
+        TabView {
+            PetSettings(store: store).tabItem { Text("Pets") }
+            StyleSettings(store: store).tabItem { Text("Each Pet") }
+            GeneralSettings(store: store).tabItem { Text("General") }
+        }
+        .padding(20)
+        .frame(width: 480)
+        .fixedSize()
+    }
+}
+
+private struct PetSettings: View {
     @ObservedObject var store: SettingsStore
+    @State private var newName = ""
+    @State private var selected = ""
+    @State private var isDeleting = false
+
+    /// The selected preset, or the first if it was deleted.
+    private var preset: Preset? {
+        store.settings.presets.first { $0.name == selected } ?? store.settings.presets.first
+    }
+    private var nameIsTaken: Bool {
+        store.settings.presets.contains { $0.name == AppSettings.presetName(from: newName) }
+    }
 
     var body: some View {
         Form {
@@ -19,26 +45,121 @@ struct SettingsView: View {
             Button("Make Default") { store.settings.defaultPets = store.pets }
                 .disabled(store.settings.defaultPets == store.pets)
             note("Pawmenade opens with \(PetProfile.names(of: store.settings.defaultPets)).")
-
-            Divider().padding(.vertical, 6)
-
-            Picker("Size:", selection: $store.settings.size) {
-                Text("Small").tag(AppSettings.Size.small)
-                Text("Medium").tag(AppSettings.Size.medium)
-                Text("Large").tag(AppSettings.Size.large)
-            }
-            Picker("Walking speed:", selection: $store.settings.speed) {
-                Text("Slow").tag(AppSettings.Speed.slow)
-                Text("Normal").tag(AppSettings.Speed.normal)
-                Text("Fast").tag(AppSettings.Speed.fast)
-            }
-            Toggle("Walk between screens", isOn: $store.settings.walksBetweenScreens)
-            note("Works where your screens meet side by side. You can always drag a pet to another screen.")
             Toggle("Playful surprises", isOn: $store.settings.hasSurprises)
             note("Now and then, your pets race about, meet each other or get into mischief. Never during focus.")
 
             Divider().padding(.vertical, 6)
 
+            HStack {
+                TextField("New preset:", text: $newName).frame(width: 260)
+                Button(nameIsTaken ? "Replace" : "Save") {
+                    store.settings.savePreset(named: newName, of: store.pets)
+                    selected = AppSettings.presetName(from: newName) ?? selected
+                    newName = ""
+                }
+                .disabled(AppSettings.presetName(from: newName) == nil)
+            }
+            note("Saves the pets on screen now, with the settings and accessories of each.")
+            if let preset = preset {
+                HStack {
+                    Picker("Presets:", selection: Binding(get: { preset.name }, set: { selected = $0 })) {
+                        ForEach(store.settings.presets, id: \.name) { Text($0.name).tag($0.name) }
+                    }
+                    .pickerStyle(.menu)
+                    .frame(width: 220)
+                    Button("Use") { store.use(preset) }
+                        .disabled(preset.matches(pets: store.pets, settings: store.settings))
+                    Button("Delete…") { isDeleting = true }
+                }
+                note("Using a preset replaces the settings of its pets, but not their phrases. Presets are also in the Pets menu.")
+                    .alert("Delete the preset “\(preset.name)”?", isPresented: $isDeleting) {
+                        Button("Delete", role: .destructive) { store.settings.deletePreset(named: preset.name) }
+                        Button("Cancel", role: .cancel) {}
+                    }
+            }
+        }
+        .padding()
+    }
+}
+
+private struct StyleSettings: View {
+    @ObservedObject var store: SettingsStore
+    /// The pet whose style is shown.
+    @State private var pet: PetProfile
+
+    init(store: SettingsStore) {
+        self.store = store
+        _pet = State(initialValue: store.pets[0])
+    }
+
+    var body: some View {
+        Form {
+            Picker("Change:", selection: $pet) {
+                ForEach(PetProfile.all) { Text($0.name).tag($0) }
+            }
+            .pickerStyle(.menu)
+            note(store.pets.contains(pet) ? "Only \(pet.name) changes." : "Show \(pet.name) to see the changes.")
+            Picker("Size:", selection: $store.settings[pet].size) {
+                Text("Small").tag(PetStyle.Size.small)
+                Text("Medium").tag(PetStyle.Size.medium)
+                Text("Large").tag(PetStyle.Size.large)
+            }
+            Picker("Walking speed:", selection: $store.settings[pet].speed) {
+                Text("Slow").tag(PetStyle.Speed.slow)
+                Text("Normal").tag(PetStyle.Speed.normal)
+                Text("Fast").tag(PetStyle.Speed.fast)
+            }
+            Toggle("Walk between screens", isOn: $store.settings[pet].walksBetweenScreens)
+            note("Works where your screens meet side by side. You can always drag a pet to another screen.")
+
+            Divider().padding(.vertical, 6)
+
+            durationPicker("Rests:", $store.settings[pet].rest)
+            durationPicker("Nap delay:", $store.settings[pet].napDelay)
+            note("How long \(pet.name) sits between walks, and how long you are away before \(pet.name) naps. Focus sessions and breaks stay the same.")
+            VStack(alignment: .leading) {
+                TextEditor(text: $store.settings[pet].phrases)
+                    .font(.body)
+                    .frame(width: 250, height: 56)
+                    .border(Color.secondary.opacity(0.4))
+                    .accessibilityLabel("Phrases")
+                note("What \(pet.name) says when clicked, one phrase on each line, up to \(PetStyle.phraseLength) characters. Leave empty for: \(pet.phrases.joined(separator: ", "))")
+            }
+
+            Divider().padding(.vertical, 6)
+
+            Picker("Collar:", selection: $store.settings[pet][collarOf: pet]) {
+                Text("None").tag(PetStyle.Collar.none)
+                Text("Bell").tag(PetStyle.Collar.bell)
+                Text("Rope").tag(PetStyle.Collar.rope)
+            }
+            Picker("Sweater:", selection: $store.settings[pet].sweater) {
+                Text("None").tag(PetStyle.Sweater.none)
+                Text("Red").tag(PetStyle.Sweater.red)
+                Text("Blue").tag(PetStyle.Sweater.blue)
+                Text("Green").tag(PetStyle.Sweater.green)
+            }
+            Toggle("Glasses", isOn: $store.settings[pet].hasGlasses)
+            Toggle("Bow", isOn: $store.settings[pet].hasBow)
+        }
+        .pickerStyle(.segmented)
+        .padding()
+    }
+}
+
+private func durationPicker(_ title: String, _ duration: Binding<PetStyle.Duration>) -> some View {
+    Picker(title, selection: duration) {
+        Text("Short").tag(PetStyle.Duration.short)
+        Text("Normal").tag(PetStyle.Duration.normal)
+        Text("Long").tag(PetStyle.Duration.long)
+    }
+}
+
+private struct GeneralSettings: View {
+    @ObservedObject var store: SettingsStore
+
+    var body: some View {
+        Form {
             Stepper("Focus: \(store.settings.focusMinutes) min",
                     value: $store.settings.focusMinutes, in: AppSettings.focusRange, step: 5)
             Stepper("Break: \(store.settings.breakMinutes) min",
@@ -61,10 +182,7 @@ struct SettingsView: View {
                 note("Needs macOS 13. On this Mac, add Pawmenade in System Preferences > Users & Groups > Login Items.")
             }
         }
-        .pickerStyle(.segmented)
-        .padding(20)
-        .frame(width: 460)
-        .fixedSize()
+        .padding()
     }
 }
 

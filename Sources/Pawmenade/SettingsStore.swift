@@ -10,6 +10,11 @@ final class SettingsStore: ObservableObject {
         didSet { if pets != oldValue { onChange() } }
     }
 
+    func use(_ preset: Preset) {
+        settings.use(preset)
+        pets = preset.lineUp
+    }
+
     init() { pets = settings.defaultPets }
 
     @Published var settings = AppSettings(from: .standard) {

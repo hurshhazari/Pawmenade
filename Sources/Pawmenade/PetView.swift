@@ -20,6 +20,12 @@ final class PetView: NSView {
     var onStroke: () -> Void = {}
     /// A click with a slightly shaky hand is still a click.
     private static let dragThreshold: CGFloat = 4
+    /// Ends text that is too wide with "…".
+    private static let speechStyle: NSParagraphStyle = {
+        let style = NSMutableParagraphStyle()
+        style.lineBreakMode = .byTruncatingTail
+        return style
+    }()
     private var pressedAt = NSPoint.zero
     private var dragged = false
     private var dragSpeed = DragSpeed()
@@ -45,13 +51,15 @@ final class PetView: NSView {
             let text = NSAttributedString(string: speech, attributes: [
                 .font: NSFont.monospacedSystemFont(ofSize: 11, weight: .semibold),
                 .foregroundColor: NSColor.black,
+                .paragraphStyle: Self.speechStyle,
             ])
-            let size = text.size()
+            var size = text.size()
+            size.width = min(size.width.rounded(.up), bounds.width - 16)
             let bubble = NSRect(x: (bounds.width - size.width) / 2 - 8, y: bounds.height - size.height - 8,
                                 width: size.width + 16, height: size.height + 6)
             NSColor.white.setFill()
             NSBezierPath(roundedRect: bubble, xRadius: 5, yRadius: 5).fill()
-            text.draw(at: NSPoint(x: bubble.minX + 8, y: bubble.minY + 3))
+            text.draw(in: NSRect(x: bubble.minX + 8, y: bubble.minY + 3, width: size.width, height: size.height))
         }
     }
 

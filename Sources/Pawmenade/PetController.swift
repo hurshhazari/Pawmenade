@@ -15,6 +15,8 @@ final class PetController {
     private let panel: NSPanel
     private let view: PetView
     private var frames: [Pose: [CGImage]] = [:]
+    private var accessories: [String]?
+    private var phrases: [String] = []
     private var poseClock = 0.0
     private var speechEnds = Date.distantPast
     private var isShown = false
@@ -22,6 +24,7 @@ final class PetController {
 
     var isSpeaking: Bool { view.speech != nil }
 
+    /// Call `apply` before showing the pet, to load its art.
     init(profile: PetProfile, x: CGFloat, size: CGFloat, menu: NSMenu) {
         pet = Pet(x: x, size: size, profile: profile)
         view = PetView(frame: .zero)
@@ -32,19 +35,27 @@ final class PetController {
         view.onStroke = { [weak self] in self?.stroke() }
         view.onDrag = { [weak self] point in self?.carry(to: point) }
         view.onDrop = { [weak self] speed in self?.pet.drop(speed: speed) }
-        show(profile)
     }
 
-    /// Changes who this is, in the same place on the Dock.
+    /// Changes who this is, in the same place on the Dock. Call `apply` next.
     func show(_ profile: PetProfile) {
         pet.profile = profile
-        for pose in Pose.allCases { frames[pose] = loadFrames(pose, of: profile) }
+        accessories = nil
         view.speech = nil
     }
 
-    func apply(size: CGFloat, speedMultiplier: CGFloat) {
+    func apply(_ style: PetStyle) {
+        let size = CGFloat(style.size.rawValue)
         pet.size = size
-        pet.speedMultiplier = speedMultiplier
+        pet.speedMultiplier = style.speed.multiplier
+        pet.restMultiplier = style.rest.multiplier
+        pet.napMultiplier = style.napDelay.multiplier
+        phrases = style.phraseList
+        let wanted = style.accessories(of: pet.profile)
+        if wanted != accessories {
+            accessories = wanted
+            frames = loadFrames(of: pet.profile, wearing: wanted)
+        }
         view.petSize = size
         panel.setContentSize(NSSize(width: 200, height: size + 28))   // room for a speech bubble
     }
@@ -94,7 +105,7 @@ final class PetController {
 
     /// Answers a click with a hop, or ignores it.
     func answer() {
-        guard let reply = pet.profile.reply(using: &random) else {
+        guard let reply = pet.profile.reply(from: phrases, using: &random) else {
             say("...", for: 2)
             return
         }

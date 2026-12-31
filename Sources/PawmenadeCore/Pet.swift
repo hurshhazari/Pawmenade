@@ -21,6 +21,9 @@ public struct Pet {
     public var profile: PetProfile
     /// The user's speed setting, applied on top of the pet's own speed.
     public var speedMultiplier: CGFloat = 1
+    /// The user's rest and nap settings. Breaks and focus sessions ignore them.
+    public var restMultiplier = 1.0
+    public var napMultiplier = 1.0
 
     /// Horizontal centre of the pet, in screen coordinates.
     public private(set) var x: CGFloat
@@ -82,7 +85,8 @@ public struct Pet {
         fall(elapsed: elapsed, over: walkway(in: walkways))
         strokesForgottenIn -= elapsed
         if strokesForgottenIn <= 0 { strokes = 0 }
-        restSeconds = mode == .onBreak ? Self.breakRest : profile.restSeconds
+        let usualRest = profile.restSeconds.lowerBound * restMultiplier...profile.restSeconds.upperBound * restMultiplier
+        restSeconds = mode == .onBreak ? Self.breakRest : usualRest
         if leaving != nil {
             cross(elapsed: elapsed, walkways: walkways, mode: mode, using: &random)
             return
@@ -94,10 +98,10 @@ public struct Pet {
         if reactInPlace(elapsed: elapsed) { return }
 
         let neighbours = canRoam ? walkways.filter(walkway.touches) : []
-        func restPoints(on walkway: Walkway) -> [CGFloat] {
-            others.filter { !$0.isHeld && $0.walkway(in: walkways) == walkway }.map(\.restPoint)
+        func pets(on walkway: Walkway) -> [Pet] {
+            others.filter { !$0.isHeld && $0.walkway(in: walkways) == walkway }
         }
-        let others = restPoints(on: walkway)
+        let others = pets(on: walkway)
 
         restRemaining = min(restRemaining, restSeconds.upperBound)
         let clearSpot = clearSpot(near: x, in: span, others: others)
@@ -116,7 +120,7 @@ public struct Pet {
         returnToSpan(span)
         if let destination {
             walk(to: destination, elapsed: elapsed, using: &random)
-        } else if mode == .focus || (mode == .free && idleSeconds > profile.napAfterSeconds) {
+        } else if mode == .focus || (mode == .free && idleSeconds > profile.napAfterSeconds * napMultiplier) {
             pose = .sleep
         } else {
             pose = .sit
@@ -130,7 +134,7 @@ public struct Pet {
                 let next = neighbours.randomElement(using: &random)!
                 leaving = walkway.screen
                 settle(on: next, in: walkways)
-                destination = spot(in: next.span, others: restPoints(on: next), using: &random)
+                destination = spot(in: next.span, others: pets(on: next), using: &random)
             } else {
                 chooseDestination(in: span, others: others, using: &random)
             }
@@ -302,7 +306,7 @@ public struct Pet {
     }
 
     private mutating func chooseDestination<Random: RandomNumberGenerator>(
-        in span: ClosedRange<CGFloat>, others: [CGFloat], using random: inout Random
+        in span: ClosedRange<CGFloat>, others: [Pet], using random: inout Random
     ) {
         let choice = spot(in: span, others: others, using: &random)
         if abs(choice - x) >= size / 2 {
@@ -314,7 +318,7 @@ public struct Pet {
 
     /// A random place to rest, clear of the other pets.
     private func spot<Random: RandomNumberGenerator>(
-        in span: ClosedRange<CGFloat>, others: [CGFloat], using random: inout Random
+        in span: ClosedRange<CGFloat>, others: [Pet], using random: inout Random
     ) -> CGFloat {
         clearSpot(near: clamp(.random(in: span, using: &random), to: span), in: span, others: others)
     }
@@ -373,19 +377,23 @@ public struct Pet {
 
     /// The closest place to `point` that doesn't overlap another pet, or `point` itself if it is already clear.
     /// On a Dock too short for that, pets may overlap a little.
-    private func clearSpot(near point: CGFloat, in span: ClosedRange<CGFloat>, others: [CGFloat]) -> CGFloat {
+    private func clearSpot(near point: CGFloat, in span: ClosedRange<CGFloat>, others: [Pet]) -> CGFloat {
         guard !others.isEmpty else { return point }
-        // Each pet blocks at most twice the gap, so there is always room for the smaller one.
+        // Each pet blocks at most twice the gap, so there is always room with the smaller limit.
         let room = max(0, span.upperBound - span.lowerBound - size)
-        for gap in [size, min(size, room / CGFloat(2 * others.count))] {
-            let spots = [point] + others.flatMap { [$0 - gap, $0 + gap] }
+        for limit in [.infinity, room / CGFloat(2 * others.count)] {
+            let blocks = others.map { (centre: $0.restPoint, gap: min(gap(to: $0), limit)) }
+            let spots = [point] + blocks.flatMap { [$0.centre - $0.gap, $0.centre + $0.gap] }
             let clear = spots.filter { spot in
-                abs(clamp(spot, to: span) - spot) < 0.01 && others.allSatisfy { abs($0 - spot) > gap - 0.01 }
+                abs(clamp(spot, to: span) - spot) < 0.01 && blocks.allSatisfy { abs($0.centre - spot) > $0.gap - 0.01 }
             }
             if let nearest = clear.min(by: { abs($0 - point) < abs($1 - point) }) { return nearest }
         }
         return point
     }
+
+    /// How far apart the centres of two pets are when they sit side by side.
+    func gap(to other: Pet) -> CGFloat { (size + other.size) / 2 }
 
     /// Handles a Dock that got shorter or moved to another screen.
     private mutating func returnToSpan(_ span: ClosedRange<CGFloat>) {

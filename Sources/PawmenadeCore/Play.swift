@@ -327,7 +327,7 @@ public struct Play {
         if !hasMet {
             pets[host].stay(for: 0.6)
             guard !pets[guest].isWalking else { return [] }
-            guard abs(abs(pets[guest].x - pets[host].x) - pets[host].size) < 2 else {
+            guard abs(abs(pets[guest].x - pets[host].x) - pets[guest].gap(to: pets[host])) < 2 else {
                 end()   // stopped on the way
                 return []
             }
@@ -361,8 +361,8 @@ public struct Play {
     }
 
     private mutating func updateChase(runner: Int, chaser: Int, direction: CGFloat, pets: inout [Pet]) {
-        let gap = (pets[runner].x - pets[chaser].x) * direction - pets[chaser].size
-        if gap > 1 { pets[chaser].run(to: pets[runner].x - direction * pets[chaser].size) }
+        let gap = pets[chaser].gap(to: pets[runner])
+        if (pets[runner].x - pets[chaser].x) * direction > gap + 1 { pets[chaser].run(to: pets[runner].x - direction * gap) }
         if !pets[runner].isWalking && !pets[chaser].isWalking { end() }
     }
 
@@ -416,11 +416,11 @@ public struct Play {
     private func spot(for guest: Int, beside host: Int, pets: [Pet], walkways: [[Walkway]]) -> CGFloat? {
         guard pets[guest].isFree, pets[host].isFree, let ground = pets[guest].walkway(in: walkways[guest]),
               pets[host].walkway(in: walkways[host]) == ground else { return nil }
-        let size = pets[host].size
+        let gap = pets[guest].gap(to: pets[host])
         let others = pets.indices.filter { $0 != guest && $0 != host && pets[$0].walkway(in: walkways[$0]) == ground }
-        return [pets[host].x - size, pets[host].x + size].filter { spot in
+        return [pets[host].x - gap, pets[host].x + gap].filter { spot in
             abs(pets[guest].clamp(spot, to: ground.span) - spot) < 0.01
-                && others.allSatisfy { abs(pets[$0].restPoint - spot) > size - 0.01 }
+                && others.allSatisfy { abs(pets[$0].restPoint - spot) > pets[guest].gap(to: pets[$0]) - 0.01 }
         }.min { abs($0 - pets[guest].x) < abs($1 - pets[guest].x) }
     }
 }

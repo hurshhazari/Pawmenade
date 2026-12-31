@@ -279,6 +279,42 @@ final class PetTests: XCTestCase {
         XCTAssertEqual(dashes(isPlayful: false), 0)
     }
 
+    // MARK: Rest and nap settings
+
+    /// How long the pet sits before its first stroll.
+    private func firstRest(multiplier: Double, mode: Pet.Mode = .free) -> Double {
+        pet = Pet(x: 600, size: 96, profile: .misty)
+        pet.restMultiplier = multiplier
+        run(seconds: 0.1, mode: mode)
+        while pet.pose != .walk { step(mode: mode) }   // the first rest is the same for all
+        while pet.pose == .walk { step(mode: mode) }
+        var seconds = 0.0
+        while pet.pose != .walk && seconds < 100 { step(mode: mode); seconds += 1.0 / 30 }
+        return seconds
+    }
+
+    func testTheRestSettingChangesRestsButNotBreaks() {
+        let short = (0..<10).map { _ in firstRest(multiplier: 0.5) }.reduce(0, +)
+        let long = (0..<10).map { _ in firstRest(multiplier: 2) }.reduce(0, +)
+        XCTAssertGreaterThan(long, short * 2)
+        for _ in 0..<10 { XCTAssertLessThan(firstRest(multiplier: 2, mode: .onBreak), 10) }
+    }
+
+    func testTheNapSettingChangesTheDelayButNotFocus() {
+        for (multiplier, delay) in [(0.5, 60.0), (1, 120), (2, 240)] {
+            pet = Pet(x: 600, size: 96, profile: .misty)
+            pet.napMultiplier = multiplier
+            step(idleSeconds: delay - 1)
+            XCTAssertNotEqual(pet.pose, .sleep)
+            step(idleSeconds: delay + 1)
+            XCTAssertEqual(pet.pose, .sleep)
+            pet = Pet(x: 600, size: 96, profile: .misty)
+            pet.napMultiplier = multiplier
+            step(mode: .focus)
+            XCTAssertEqual(pet.pose, .sleep)
+        }
+    }
+
     // MARK: Pets together
 
     private func stepTogether(_ pets: inout [Pet], span: ClosedRange<CGFloat>, mode: Pet.Mode = .free) {
@@ -321,6 +357,38 @@ final class PetTests: XCTestCase {
             for _ in 0..<(30 * 30) { stepTogether(&pets, span: 0...CGFloat(width), mode: .focus) }
             XCTAssertFalse(pets.contains(where: \.isMoving), "width \(width)")
             if width > 150 { XCTAssertGreaterThan(smallestGap(pets), 10, "width \(width)") }
+        }
+    }
+
+    private static let mixedSizes: [[CGFloat]] = [[48, 96, 144], [144, 48, 96], [144, 144, 48], [48, 144, 48]]
+
+    private func pets(sizes: [CGFloat], at x: CGFloat) -> [Pet] {
+        zip(PetProfile.all, sizes).map { Pet(x: x, size: $1, profile: $0) }
+    }
+
+    /// The space between the edges of neighbouring pets.
+    private func smallestSpace(_ pets: [Pet]) -> CGFloat {
+        let pets = pets.sorted { $0.x < $1.x }
+        return zip(pets, pets.dropFirst()).map { $1.x - $0.x - ($0.size + $1.size) / 2 }.min()!
+    }
+
+    func testRestingPetsOfDifferentSizesDoNotOverlap() {
+        for sizes in Self.mixedSizes {
+            var pets = pets(sizes: sizes, at: 600)
+            for _ in 0..<(30 * 300) {
+                stepTogether(&pets, span: 0...1200)
+                if !pets.contains(where: \.isMoving) { XCTAssertGreaterThan(smallestSpace(pets), -0.1, "\(sizes)") }
+            }
+        }
+    }
+
+    func testPetsOfDifferentSizesSettleOnAnyDock() {
+        for sizes in Self.mixedSizes {
+            for width in stride(from: 50, through: 700, by: 25) {
+                var pets = pets(sizes: sizes, at: CGFloat(width) / 2)
+                for _ in 0..<(30 * 30) { stepTogether(&pets, span: 0...CGFloat(width), mode: .focus) }
+                XCTAssertFalse(pets.contains(where: \.isMoving), "\(sizes) width \(width)")
+            }
         }
     }
 }

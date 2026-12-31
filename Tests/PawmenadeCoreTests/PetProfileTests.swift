@@ -23,6 +23,24 @@ final class PetProfileTests: XCTestCase {
         }
     }
 
+    func testEveryPetHasEveryAccessory() throws {
+        let sprites = URL(fileURLWithPath: #filePath)
+            .deletingLastPathComponent().deletingLastPathComponent().deletingLastPathComponent()
+            .appendingPathComponent("Resources/sprites")
+        let items = PetStyle.Collar.allCases.filter { $0 != .none }.map(\.rawValue)
+            + PetStyle.Sweater.allCases.filter { $0 != .none }.map { "sweater-\($0.rawValue)" } + ["glasses", "bow"]
+        let frames = Pose.allCases.map(\.frameCount).reduce(0, +)
+        for pet in PetProfile.all {
+            for item in items {
+                let url = sprites.appendingPathComponent("\(pet.id)/wear/\(item).png")
+                let source = try XCTUnwrap(CGImageSourceCreateWithURL(url as CFURL, nil), url.path)
+                let image = try XCTUnwrap(CGImageSourceCreateImageAtIndex(source, 0, nil), url.path)
+                XCTAssertEqual(image.width, 48 * frames, url.path)
+                XCTAssertEqual(image.height, 48, url.path)
+            }
+        }
+    }
+
     func testEveryToyHasItsImage() {
         let toys = URL(fileURLWithPath: #filePath)
             .deletingLastPathComponent().deletingLastPathComponent().deletingLastPathComponent()

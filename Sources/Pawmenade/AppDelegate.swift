@@ -6,7 +6,6 @@ import SwiftUI
 final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, NSMenuItemValidation {
     private let store = SettingsStore()
     private var settings: AppSettings { store.settings }
-    private var petSize: CGFloat { CGFloat(settings.size.rawValue) }
     private var controllers: [PetController] = []
     private var play = Play()
     private let toyController = ToyController()
@@ -24,6 +23,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, NSMenu
     private let ballItem = NSMenuItem(title: "", action: #selector(toggleBall), keyEquivalent: "")
     private let hideItem = NSMenuItem(title: "", action: #selector(hidePet), keyEquivalent: "")
     private let showItem = NSMenuItem(title: "", action: #selector(showPet), keyEquivalent: "")
+    private var presetItems: [NSMenuItem] = []
     private var timer: Timer?
 
     private lazy var dock = DockReader.read(widthAdjustment: settings.dockWidthAdjustment)
@@ -39,6 +39,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, NSMenu
 
     func applicationDidFinishLaunching(_ notification: Notification) {
         setUpMenu()
+        setUpEditMenu()
         applySettings()
         store.onChange = { [weak self] in self?.applySettings() }
 
@@ -49,6 +50,19 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, NSMenu
     }
 
     // MARK: Setup
+
+    /// The menu bar never shows this app's own menus, but text fields need them for Copy, Paste and Undo to have shortcuts.
+    private func setUpEditMenu() {
+        let edit = NSMenu(title: "Edit")
+        edit.addItem(withTitle: "Undo", action: Selector(("undo:")), keyEquivalent: "z")
+        edit.addItem(withTitle: "Redo", action: Selector(("redo:")), keyEquivalent: "Z")
+        edit.addItem(withTitle: "Cut", action: #selector(NSText.cut), keyEquivalent: "x")
+        edit.addItem(withTitle: "Copy", action: #selector(NSText.copy(_:)), keyEquivalent: "c")
+        edit.addItem(withTitle: "Paste", action: #selector(NSText.paste), keyEquivalent: "v")
+        edit.addItem(withTitle: "Select All", action: #selector(NSText.selectAll), keyEquivalent: "a")
+        NSApp.mainMenu = NSMenu()
+        NSApp.mainMenu?.addItem(withTitle: "Edit", action: nil, keyEquivalent: "").submenu = edit
+    }
 
     private func setUpMenu() {
         menu.delegate = self
@@ -91,7 +105,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, NSMenu
     private func applySettings() {
         updateControllers()
         for controller in controllers {
-            controller.apply(size: petSize, speedMultiplier: settings.speed.multiplier)
+            controller.apply(settings[controller.pet.profile])
         }
         pomodoro.focusMinutes = Double(settings.focusMinutes)
         pomodoro.breakMinutes = Double(settings.breakMinutes)
@@ -123,9 +137,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, NSMenu
     }
 
     private func makeController(for profile: PetProfile, index: Int) -> PetController {
-        let offset = (CGFloat(index) - CGFloat(store.pets.count - 1) / 2) * petSize
+        let size = self.size(of: profile)
+        let offset = (CGFloat(index) - CGFloat(store.pets.count - 1) / 2) * size
         let controller = PetController(profile: profile, x: (walkways(for: index).first?.span.middle ?? 400) + offset,
-                                       size: petSize, menu: menu)
+                                       size: size, menu: menu)
         controller.onStartMoving = { [weak self] in self?.startTimer(interval: Configuration.movingInterval) }
         controller.onClick = { [weak self, weak controller] in controller.map { self?.clicked($0) } }
         controller.onTouch = { [weak self, weak controller] in
@@ -139,9 +154,30 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, NSMenu
         return controller
     }
 
+    private func size(of pet: PetProfile) -> CGFloat { CGFloat(settings[pet].size.rawValue) }
+
     @objc private func choosePets(_ item: NSMenuItem) {
         guard let pets = item.representedObject as? [PetProfile] else { return }
         store.pets = pets
+    }
+
+    @objc private func usePreset(_ item: NSMenuItem) {
+        guard let preset = item.representedObject as? Preset else { return }
+        store.use(preset)
+    }
+
+    /// Lists the presets below the pairs in the Pets menu.
+    private func updatePresetItems() {
+        presetItems.forEach { petItem.submenu?.removeItem($0) }
+        presetItems = settings.presets.map { preset in
+            let item = NSMenuItem(title: preset.name, action: #selector(usePreset), keyEquivalent: "")
+            item.target = self
+            item.representedObject = preset
+            item.state = preset.matches(pets: store.pets, settings: settings) ? .on : .off
+            return item
+        }
+        if !presetItems.isEmpty { presetItems.insert(.separator(), at: 0) }
+        presetItems.forEach { petItem.submenu?.addItem($0) }
     }
 
     @objc private func showSettings() {
@@ -192,6 +228,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, NSMenu
             let pets = item.representedObject as? [PetProfile] ?? []
             item.state = Set(pets) == Set(store.pets) ? .on : .off
         }
+
+        updatePresetItems()
 
         let isQuiet = quiet.isActive(at: Date())
         ballItem.title = play.isPlayingBall ? "Put the Ball Away" : "Play Ball"
@@ -288,12 +326,13 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, NSMenu
     private func walkways(for index: Int) -> [Walkway] {
         guard let dockScreen = dockScreen() else { return [] }
         let area = dockScreen.visibleFrame
-        let inset = CGFloat(index) * petSize
+        let size = self.size(of: store.pets[index])
+        let inset = store.pets.prefix(index).map(self.size(of:)).reduce(0, +)
         let span: ClosedRange<CGFloat>
         switch dock.side {
         case .bottom: span = dock.estimate.span(on: dockScreen.frame)
-        case .left:   span = (area.minX + inset)...(area.minX + inset + petSize)
-        case .right:  span = (area.maxX - inset - petSize)...(area.maxX - inset)
+        case .left:   span = (area.minX + inset)...(area.minX + inset + size)
+        case .right:  span = (area.maxX - inset - size)...(area.maxX - inset)
         }
         let home = Walkway(screen: dockScreen.number, frame: dockScreen.frame, span: span, y: area.minY + hiddenDock.lift)
         return [home] + NSScreen.screens.filter { $0 != dockScreen }.map { Walkway(screen: $0.number, bottomOf: $0.frame) }
@@ -347,7 +386,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, NSMenu
         for (index, controller) in controllers.enumerated() {
             let others = controllers.filter { $0 !== controller }.map(\.pet)
             controller.update(elapsed: elapsed, now: now, walkways: walkways(for: index), others: others,
-                              canRoam: settings.walksBetweenScreens && dock.side == .bottom,
+                              canRoam: settings[controller.pet.profile].walksBetweenScreens && dock.side == .bottom,
                               isPlayful: settings.hasSurprises, mode: petMode, idleSeconds: idleSeconds)
         }
         updatePlay(elapsed: elapsed, now: now, idleSeconds: idleSeconds)

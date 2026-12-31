@@ -25,10 +25,12 @@ public struct PetProfile: Identifiable, Hashable {
     public var zoomiesChance = 1.0 / 40
     /// How often the pet turns down a treat, from 0 to 1.
     public var treatRefusalChance = 0.0
+    /// The collar the pet wears unless the user chooses another.
+    public var ownCollar = PetStyle.Collar.none
 
     public static let misty = PetProfile(
         id: "misty", name: "Misty", species: .dog, walkSpeed: 90, restSeconds: 4...12, napAfterSeconds: 120,
-        ignoreChance: 0, phrases: ["Woof!", "♥", "Misty is happy"])
+        ignoreChance: 0, phrases: ["Woof!", "♥", "Misty is happy"], ownCollar: .bell)
 
     public static let all = [
         misty,
@@ -37,7 +39,7 @@ public struct PetProfile: Identifiable, Hashable {
         PetProfile(id: "millie", name: "Millie", species: .dog, walkSpeed: 120, restSeconds: 2...7, napAfterSeconds: 180,
                    ignoreChance: 0, phrases: ["Yip!", "♥", "Millie wants to play"], zoomiesChance: 1.0 / 15),
         PetProfile(id: "cymbal", name: "Cymbal", species: .dog, walkSpeed: 80, restSeconds: 6...18, napAfterSeconds: 90,
-                   ignoreChance: 0, phrases: ["Woof!", "♥", "Cymbal is a good dog"]),
+                   ignoreChance: 0, phrases: ["Woof!", "♥", "Cymbal is a good dog"], ownCollar: .rope),
         PetProfile(id: "jupiter", name: "Jupiter", species: .cat, walkSpeed: 100, restSeconds: 5...20, napAfterSeconds: 100,
                    ignoreChance: 1.0 / 4, phrases: ["Meow!", "Mrrp?", "♥"], strokeLimit: 6),
         PetProfile(id: "neptune", name: "Neptune", species: .cat, walkSpeed: 65, restSeconds: 10...30, napAfterSeconds: 60,
@@ -83,8 +85,8 @@ public struct PetProfile: Identifiable, Hashable {
         return formatter.string(from: pets.map(\.name)) ?? ""
     }
 
-    /// What the pet says to a click, or nil if it ignores you.
-    public func reply<Random: RandomNumberGenerator>(using random: inout Random) -> String? {
-        Double.random(in: 0..<1, using: &random) < ignoreChance ? nil : phrases.randomElement(using: &random)
+    /// What the pet says to a click, or nil if it ignores you. The user's phrases replace the pet's own.
+    public func reply<Random: RandomNumberGenerator>(from chosen: [String] = [], using random: inout Random) -> String? {
+        Double.random(in: 0..<1, using: &random) < ignoreChance ? nil : (chosen.isEmpty ? phrases : chosen).randomElement(using: &random)
     }
 }

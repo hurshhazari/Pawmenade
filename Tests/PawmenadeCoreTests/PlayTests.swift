@@ -271,6 +271,25 @@ final class PlayTests: XCTestCase {
         XCTAssertGreaterThan(chases, 5)
     }
 
+    func testPetsOfDifferentSizesMeetAndChaseWithoutOverlap() {
+        var chases = 0
+        for seed in 0..<20 {
+            pets = []; said = []; play = Play()
+            hasSurprises = true
+            add("leo", at: 500); add("millie", at: 800)
+            pets[seed % 2].size = 144   // the other stays at 96
+            XCTAssertTrue(play.start(.meeting, pets: &pets, walkways: walkways))
+            run(upTo: 20, "met") { !said.isEmpty }
+            XCTAssertEqual(pets[1].x - pets[0].x, 120, accuracy: 0.1)
+            run(seconds: 2.2)
+            if pets.contains(where: \.isRunning) { chases += 1 }
+            hasSurprises = false
+            run(seconds: 30)
+            if !pets.contains(where: \.isMoving) { XCTAssertGreaterThan(abs(pets[0].x - pets[1].x), 119.9) }
+        }
+        XCTAssertGreaterThan(chases, 3)
+    }
+
     func testFriendsNapSideBySideWhenFocusStarts() {
         for (second, isFriend) in [("cymbal", true), ("leo", false)] {
             pets = []

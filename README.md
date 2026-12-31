@@ -25,6 +25,7 @@ Pawmenade is at an early stage. It is written in Swift and AppKit, with no third
 - Visits your other screens. Where two screens meet side by side, your pet sometimes walks across, jumping up or dropping down if one sits lower. On a screen without the Dock, pets walk along the bottom edge. If you disconnect a screen, its pets return to the Dock.
 - Can be picked up and dropped with the mouse, including onto another screen. Let go mid-swing and your pet flies, bounces and shakes itself off.
 - Greets you at different times of day.
+- Dresses up. Each pet can wear a bell or rope collar, a sweater, glasses and a bow, in any combination.
 - Stays out of full-screen apps, and hides for an hour when you ask. Focus sessions keep running while your pet is hidden.
 
 ### Playing
@@ -37,16 +38,26 @@ Pets also play by themselves now and then. They race from end to end, especially
 
 Games stop during focus sessions.
 
-The **Pets** menu shows a single pet or a pair that goes well together. For any other mix, use Settings.
+The **Pets** menu shows a single pet or a pair that goes well together. For any other mix, use Settings. Your saved presets are in this menu too.
 
 To change pets, start or stop a focus session, hide your pet, open Settings or quit, click the pet's face in the menu bar or right-click the pet on the Dock.
 
 ## Settings
 
 - **Pets.** Tick one to three pets to show them now. Click **Make Default** to have the same ones appear each time Pawmenade opens.
-- **Size and walking speed.** Each pet has its own pace, and this makes all of them slower or faster.
-- **Walk between screens.** Turn this off to keep each pet on its current screen. You can still drag pets across. With the Dock on the left or right, pets don't cross by themselves.
 - **Playful surprises.** Turn this off to stop pets racing about, meeting and getting into mischief by themselves. Strokes, treats and the ball still work.
+- **Presets.** Save the pets on screen under a name, with the settings and accessories of each. Pick the preset later to bring it all back. Saving with the same name replaces it. A preset doesn't include phrases, so using one never overwrites what you typed.
+
+The **Each Pet** tab changes one pet at a time. Choose the pet next to **Change**.
+
+- **Size and walking speed.** Every pet also has its own natural pace, so Millie is quicker than Neptune at the same speed.
+- **Walk between screens.** Turn this off to keep the pet on its current screen. You can still drag it across. With the Dock on the left or right, pets don't cross by themselves.
+- **Rests and nap delay.** Short halves the pet's usual time and long doubles it. Focus sessions and breaks stay the same.
+- **Phrases.** Write what the pet says when clicked, one phrase on each line. Leave it empty for the pet's own phrases. The cats may still answer "...".
+- **Collar, sweater, glasses and bow.** Misty starts with a bell and Cymbal with a rope collar, and you can take them off. Collars are hidden while a pet sleeps with its chin down. The menu bar icon doesn't change.
+
+The **General** tab has the rest.
+
 - **Focus and break times.** The defaults are 25 and 5 minutes.
 - **Mute sounds.** A short sound plays when a focus session or break ends, unless you mute it.
 - **Dock width.** macOS doesn't tell apps how wide the Dock is, so Pawmenade estimates it. Adjust this if your pet stops short of the Dock's ends or walks past them.
@@ -112,11 +123,22 @@ The scripts need Python 3 and no extra packages.
 
 Make changes in the scripts, not in the PNG files, because running a script overwrites them.
 
+### Changing accessories
+
+`Scripts/draw_accessories.py` draws every accessory for every pet. The art and colours are at the top, and `FITS` says where things go on each pet. Sweaters are made from the shape of the pet's body, so they need no drawing of their own.
+
+Run it after changing an accessory, and after changing the shape of a pet:
+
+```bash
+python3 Scripts/draw_accessories.py
+```
+
 ### Adding a pet
 
 1. Copy one of the scripts, change the drawings, and change the name in its last line. Run it to create `Resources/sprites/<name>/`.
 2. Add the pet to `PetProfile.all` in `Sources/PawmenadeCore/PetProfile.swift`, using the folder name as its `id`. Its speed, rest times, nap delay and phrases are set there too, along with how it takes to strokes, treats and racing about. The pairs in the menu are in `PetProfile.pairs`.
-3. Run `swift test`, which checks that every pet has all its images, then `bash build.sh`.
+3. Add the pet to `FITS` in `Scripts/draw_accessories.py` and run that script.
+4. Run `swift test`, which checks that every pet has all its images and accessories, then `bash build.sh`.
 
 ### Using your own sprites
 
@@ -137,6 +159,8 @@ For the walk, sit, happy and sleep files:
 - Draw the pet facing right. The app flips it when it walks left.
 - Use a transparent background, with the paws on the bottom row of pixels.
 - Keep frames at 48 × 48 px. They are shown at 48, 96 or 144 points, so other sizes may look uneven.
+
+Accessories are in the pet's `wear` folder. Each is one 672 × 48 px strip with the frames of walk, sit, happy and sleep in that order, drawn over the pet. If your art has a different shape, they won't line up: take them off in Settings.
 
 If a file is missing, the app uses a simple built-in dog for that pose, or 🐕 for the menu bar icon.
 

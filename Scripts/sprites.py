@@ -10,6 +10,8 @@ from typing import NamedTuple
 
 OUTPUT = Path(__file__).resolve().parent.parent / "Resources" / "sprites"
 FRAME_SIZE = 48
+# How far down the head sits in each frame.
+HEAD_Y = {"walk": (3, 2, 3, 2), "sit": (3, 3, 3, 3), "happy": (3, 3, 3, 3), "sleep": (19, 19)}
 
 
 class Layer(NamedTuple):
@@ -42,19 +44,18 @@ def sheets(head, eyes_open, eyes_shut, ear_down, ear_bounce, walk, sit, tail_mid
 
     return {
         "walk": [
-            frame(walk[0], head_y=3),
-            frame(walk[1], head_y=2, ear=ear_bounce),
-            frame(walk[2], head_y=3),
-            frame(walk[3], head_y=2, ear=ear_bounce),
+            frame(body, head_y=y, ear=ear)
+            for body, y, ear in zip(walk, HEAD_Y["walk"], (ear_down, ear_bounce) * 2)
         ],
         "sit": [
-            frame(sit, tail_middle, head_y=3),
-            frame(sit, tail_middle, head_y=3),
-            frame(sit, tail_up, head_y=3),
-            frame(sit, tail_in, head_y=3, eyes=eyes_shut),
+            frame(sit, tail, head_y=y, eyes=eyes)
+            for tail, y, eyes in zip((tail_middle, tail_middle, tail_up, tail_in), HEAD_Y["sit"], (eyes_open,) * 3 + (eyes_shut,))
         ],
-        "happy": [frame(sit, tail, head_y=3, eyes=eyes_shut) for tail in (tail_middle, tail_up, tail_middle, tail_in)],
-        "sleep": [frame(body, head_y=19, eyes=eyes_shut) for body in sleep],
+        "happy": [
+            frame(sit, tail, head_y=y, eyes=eyes_shut)
+            for tail, y in zip((tail_middle, tail_up, tail_middle, tail_in), HEAD_Y["happy"])
+        ],
+        "sleep": [frame(body, head_y=y, eyes=eyes_shut) for body, y in zip(sleep, HEAD_Y["sleep"])],
         "icon": [stack([icon_small], 18)],
         "icon@2x": [stack(move([*icon_edges, head, eyes_open, ear_down], *icon_offset), 36)],
     }
