@@ -4,6 +4,7 @@ import CoreGraphics
 public struct Dog {
     private static let gravity: CGFloat = 900
     private static let hopSpeed: CGFloat = 260
+    private static let restSeconds = 4.0...12.0
 
     private let size: CGFloat
     private let walkSpeed: CGFloat
@@ -16,10 +17,12 @@ public struct Dog {
     public private(set) var pose = Pose.sit
     public private(set) var facingLeft = false
     public private(set) var isHeld = false
-    public var followsCursor = true
     private var fallSpeed: CGFloat = 0
+    private var destination: CGFloat?
+    private var restRemaining = restSeconds.lowerBound
 
     public var isOnGround: Bool { !isHeld && height == 0 }
+    public var isMoving: Bool { !isOnGround || fallSpeed > 0 || pose == .walk }
 
     public init(x: CGFloat, size: CGFloat, walkSpeed: CGFloat, napAfterSeconds: Double) {
         self.x = x
@@ -28,23 +31,22 @@ public struct Dog {
         self.napAfterSeconds = napAfterSeconds
     }
 
-    /// Moves the dog forward in time by `elapsed` seconds.
-    public mutating func update(elapsed: Double, area: CGRect, cursorX: CGFloat, idleSeconds: Double) {
+    /// Moves the dog forward in time by `elapsed` seconds. `span` is the ground it may use.
+    public mutating func update<Random: RandomNumberGenerator>(
+        elapsed: Double, span: ClosedRange<CGFloat>, idleSeconds: Double, using random: inout Random
+    ) {
         fall(elapsed: elapsed)
         guard isOnGround else { return }
 
-        let gap = clamp(cursorX, to: area) - x
-        // Start walking only when well away, stop when close. Avoids jittering.
-        let farEnough = abs(gap) > (pose == .walk ? 30 : 110)
-
-        if idleSeconds > napAfterSeconds {
+        returnToSpan(span)
+        if let destination {
+            walk(to: destination, elapsed: elapsed, using: &random)
+        } else if idleSeconds > napAfterSeconds {
             pose = .sleep
-        } else if followsCursor && farEnough {
-            pose = .walk
-            facingLeft = gap < 0
-            x += (gap < 0 ? -1 : 1) * min(abs(gap), walkSpeed * CGFloat(elapsed))
         } else {
             pose = .sit
+            restRemaining -= elapsed
+            if restRemaining <= 0 { chooseDestination(in: span, using: &random) }
         }
     }
 
@@ -52,12 +54,13 @@ public struct Dog {
         if height == 0 { fallSpeed = Self.hopSpeed }
     }
 
-    public mutating func carry(to point: CGPoint, in area: CGRect) {
+    public mutating func carry(to point: CGPoint, ground: CGFloat, span: ClosedRange<CGFloat>) {
         isHeld = true
         fallSpeed = 0
+        destination = nil
         pose = .sit
-        x = clamp(point.x, to: area)
-        height = max(0, point.y - area.minY - size / 2)
+        x = clamp(point.x, to: span)
+        height = max(0, point.y - ground - size / 2)
     }
 
     public mutating func drop() {
@@ -71,8 +74,49 @@ public struct Dog {
         if height == 0 { fallSpeed = 0 }
     }
 
-    /// Keeps the whole dog, not just its centre, inside `area`.
-    private func clamp(_ value: CGFloat, to area: CGRect) -> CGFloat {
-        min(max(value, area.minX + size / 2), area.maxX - size / 2)
+    private mutating func walk<Random: RandomNumberGenerator>(
+        to destination: CGFloat, elapsed: Double, using random: inout Random
+    ) {
+        let gap = destination - x
+        let step = walkSpeed * CGFloat(elapsed)
+        pose = .walk
+        facingLeft = gap < 0
+        if abs(gap) > step {
+            x += gap < 0 ? -step : step
+        } else {
+            x = destination
+            self.destination = nil
+            pose = .sit
+            restRemaining = .random(in: Self.restSeconds, using: &random)
+        }
+    }
+
+    private mutating func chooseDestination<Random: RandomNumberGenerator>(
+        in span: ClosedRange<CGFloat>, using random: inout Random
+    ) {
+        let choice = clamp(.random(in: span, using: &random), to: span)
+        if abs(choice - x) >= size / 2 {
+            destination = choice
+        } else {
+            restRemaining = .random(in: Self.restSeconds, using: &random)   // too close to bother
+        }
+    }
+
+    /// Handles a Dock that got shorter or moved to another screen.
+    private mutating func returnToSpan(_ span: ClosedRange<CGFloat>) {
+        if let destination { self.destination = clamp(destination, to: span) }
+        let nearest = clamp(x, to: span)
+        if abs(nearest - x) > size * 2 {
+            x = nearest
+            destination = nil
+        } else if nearest != x {
+            destination = nearest
+        }
+    }
+
+    /// Keeps the whole dog, not just its centre, inside `span`.
+    private func clamp(_ value: CGFloat, to span: ClosedRange<CGFloat>) -> CGFloat {
+        guard span.upperBound - span.lowerBound > size else { return (span.lowerBound + span.upperBound) / 2 }
+        return min(max(value, span.lowerBound + size / 2), span.upperBound - size / 2)
     }
 }

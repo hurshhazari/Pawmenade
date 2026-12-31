@@ -2,66 +2,98 @@ import DogPetCore
 import XCTest
 
 final class DogTests: XCTestCase {
-    private let area = CGRect(x: 0, y: 50, width: 1000, height: 800)
-    private var dog = Dog(x: 500, size: 96, walkSpeed: 90, napAfterSeconds: 120)
-
-    private func run(seconds: Double, cursorX: CGFloat, idleSeconds: Double = 0) {
-        for _ in 0..<Int(seconds * 30) {
-            dog.update(elapsed: 1.0 / 30, area: area, cursorX: cursorX, idleSeconds: idleSeconds)
+    /// SplitMix64, so that every run makes the same choices.
+    private struct SeededRandom: RandomNumberGenerator {
+        var state: UInt64 = 1
+        mutating func next() -> UInt64 {
+            state &+= 0x9E37_79B9_7F4A_7C15
+            var z = state
+            z = (z ^ (z >> 30)) &* 0xBF58_476D_1CE4_E5B9
+            z = (z ^ (z >> 27)) &* 0x94D0_49BB_1331_11EB
+            return z ^ (z >> 31)
         }
     }
 
-    func testSitsWhenCursorIsNear() {
-        run(seconds: 1, cursorX: 600)
-        XCTAssertEqual(dog.pose, .sit)
-        XCTAssertEqual(dog.x, 500)
+    private let span: ClosedRange<CGFloat> = 300...900
+    private var dog = Dog(x: 600, size: 96, walkSpeed: 90, napAfterSeconds: 120)
+    private var random = SeededRandom()
+
+    private func step(span: ClosedRange<CGFloat>? = nil, idleSeconds: Double = 0) {
+        dog.update(elapsed: 1.0 / 30, span: span ?? self.span, idleSeconds: idleSeconds, using: &random)
     }
 
-    func testWalksTowardsDistantCursorAtWalkSpeed() {
-        run(seconds: 1, cursorX: 100)
+    private func run(seconds: Double, span: ClosedRange<CGFloat>? = nil, idleSeconds: Double = 0) {
+        for _ in 0..<Int(seconds * 30) { step(span: span, idleSeconds: idleSeconds) }
+    }
+
+    func testRestsThenWalksAndNeverLeavesTheDock() {
+        var walked = 0, sat = 0, lowest = dog.x, highest = dog.x
+        for _ in 0..<(30 * 600) {
+            step()
+            if dog.pose == .walk { walked += 1 } else { sat += 1 }
+            lowest = min(lowest, dog.x)
+            highest = max(highest, dog.x)
+        }
+        XCTAssertGreaterThan(walked, 1000)
+        XCTAssertGreaterThan(sat, 1000)
+        XCTAssertGreaterThanOrEqual(lowest, 348)
+        XCTAssertLessThanOrEqual(highest, 852)
+        XCTAssertGreaterThan(highest - lowest, 350, "should use most of the Dock")
+    }
+
+    func testFacesTheWayItWalks() {
+        for _ in 0..<(30 * 120) {
+            let before = dog.x
+            step()
+            if dog.x != before { XCTAssertEqual(dog.facingLeft, dog.x < before) }
+        }
+    }
+
+    func testWalksBackWhenTheDockShrinks() {
+        dog = Dog(x: 852, size: 96, walkSpeed: 90, napAfterSeconds: 120)
+        step(span: 350...850)
         XCTAssertEqual(dog.pose, .walk)
-        XCTAssertTrue(dog.facingLeft)
-        XCTAssertEqual(dog.x, 410, accuracy: 0.01)
+        run(seconds: 1, span: 350...850)
+        XCTAssertEqual(dog.x, 802)
     }
 
-    func testStopsShortOfCursorAndInsideArea() {
-        run(seconds: 20, cursorX: 5000)
-        XCTAssertEqual(dog.pose, .sit)
-        XCTAssertEqual(dog.x, 1000 - 48 - 30, accuracy: 3)
+    func testJumpsToADockOnAnotherScreen() {
+        step(span: -1500 ... -500)
+        XCTAssertEqual(dog.x, -548)
     }
 
-    func testStaysPutWhenNotFollowing() {
-        dog.followsCursor = false
-        run(seconds: 1, cursorX: 0)
+    func testSitsStillWhenThereIsNoRoomToWalk() {
+        run(seconds: 60, span: 580...620)
+        XCTAssertEqual(dog.x, 600)
         XCTAssertEqual(dog.pose, .sit)
-        XCTAssertEqual(dog.x, 500)
+        XCTAssertFalse(dog.isMoving)
     }
 
     func testNapsWhenIdleAndWakesOnInput() {
-        run(seconds: 1, cursorX: 0, idleSeconds: 121)
+        run(seconds: 1, idleSeconds: 121)
         XCTAssertEqual(dog.pose, .sleep)
-        XCTAssertEqual(dog.x, 500)
-        run(seconds: 1, cursorX: 500)
+        run(seconds: 0.1)
         XCTAssertEqual(dog.pose, .sit)
     }
 
     func testHopLeavesTheGroundAndLands() {
         dog.hop()
-        run(seconds: 0.2, cursorX: 500)
+        XCTAssertTrue(dog.isMoving)
+        run(seconds: 0.2)
         XCTAssertGreaterThan(dog.height, 0)
-        run(seconds: 1, cursorX: 500)
+        run(seconds: 1)
         XCTAssertTrue(dog.isOnGround)
     }
 
-    func testCarriedDogStaysInsideAreaAndFallsWhenDropped() {
-        dog.carry(to: CGPoint(x: -300, y: 400), in: area)
-        run(seconds: 1, cursorX: 900)
-        XCTAssertEqual(dog.x, 48)
+    func testCarriedDogStaysOnTheDockAndFallsWhenDropped() {
+        dog.carry(to: CGPoint(x: -300, y: 400), ground: 50, span: span)
+        run(seconds: 1)
+        XCTAssertEqual(dog.x, 348)
         XCTAssertEqual(dog.height, 302)
         XCTAssertFalse(dog.isOnGround)
 
         dog.drop()
-        run(seconds: 2, cursorX: 48)
+        run(seconds: 2)
         XCTAssertTrue(dog.isOnGround)
     }
 }

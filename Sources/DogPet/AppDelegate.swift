@@ -10,6 +10,11 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     private var timer: Timer?
     private var frames: [Pose: [CGImage]] = [:]
 
+    private var dock = DockReader.read()
+    private var dockReadAt = Date()
+    private var hiddenDock = HiddenDock()
+    private var random = SystemRandomNumberGenerator()
+
     private var dog: Dog!
     private var poseClock = 0.0
     private var lastTick = Date()
@@ -18,7 +23,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
 
     func applicationDidFinishLaunching(_ notification: Notification) {
         for pose in Pose.allCases { frames[pose] = loadFrames(pose) }
-        dog = Dog(x: dockScreen()?.frame.midX ?? 400,
+        dog = Dog(x: ground()?.span.middle ?? 400,
                   size: Configuration.dogSize,
                   walkSpeed: Configuration.walkSpeed,
                   napAfterSeconds: Configuration.napAfterSeconds)
@@ -26,9 +31,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         setUpMenu()
         panel.orderFrontRegardless()
 
-        let timer = Timer(timeInterval: 1.0 / 30.0, target: self, selector: #selector(tick), userInfo: nil, repeats: true)
-        RunLoop.main.add(timer, forMode: .common)
-        self.timer = timer
+        startTimer(interval: Configuration.movingInterval)
     }
 
     // MARK: Setup
@@ -52,11 +55,6 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
 
     private func setUpMenu() {
         let menu = NSMenu()
-        let follow = NSMenuItem(title: "Follow my cursor", action: #selector(toggleFollow(_:)), keyEquivalent: "")
-        follow.target = self
-        follow.state = .on
-        menu.addItem(follow)
-        menu.addItem(.separator())
         menu.addItem(NSMenuItem(title: "Quit \(Configuration.dogName)", action: #selector(NSApplication.terminate(_:)), keyEquivalent: "q"))
         view.menu = menu
         statusItem = NSStatusBar.system.statusItem(withLength: NSStatusItem.variableLength)
@@ -64,24 +62,62 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         statusItem.menu = menu
     }
 
+    // MARK: The Dock
+
+    /// The screen whose usable area is cut short at the bottom or a side is the one showing the Dock.
+    /// ponytail: a hidden Dock is assumed to be on the main screen. Finding it needs the Accessibility API.
+    private func dockScreen() -> NSScreen? {
+        NSScreen.screens.first {
+            $0.visibleFrame.minY > $0.frame.minY || $0.visibleFrame.width < $0.frame.width
+        } ?? NSScreen.screens.first
+    }
+
+    /// Where the dog can stand: the top of the Dock, or the corner beside a Dock on the side.
+    private func ground() -> (y: CGFloat, span: ClosedRange<CGFloat>)? {
+        guard let screen = dockScreen() else { return nil }
+        let area = screen.visibleFrame
+        switch dock.side {
+        case .bottom: return (area.minY + hiddenDock.lift, dock.estimate.span(on: screen.frame))
+        case .left:   return (area.minY, area.minX...(area.minX + Configuration.dogSize))
+        case .right:  return (area.minY, (area.maxX - Configuration.dogSize)...area.maxX)
+        }
+    }
+
+    private func updateDock(elapsed: Double, now: Date) {
+        if now.timeIntervalSince(dockReadAt) > 5 {
+            dock = DockReader.read()
+            dockReadAt = now
+        }
+        guard let screen = dockScreen() else { return }
+        let canOpen = dock.isHidden && dock.side == .bottom
+        hiddenDock.update(elapsed: elapsed, cursor: NSEvent.mouseLocation, screen: screen.frame,
+                          dockHeight: canOpen ? dock.estimate.height : 0)
+    }
+
     // MARK: Animation
 
-    /// The screen whose usable area starts above its bottom edge is the one showing the Dock.
-    private func dockScreen() -> NSScreen? {
-        NSScreen.screens.first { $0.visibleFrame.minY > $0.frame.minY } ?? NSScreen.screens.first
+    private func startTimer(interval: Double) {
+        guard timer?.timeInterval != interval else { return }
+        timer?.invalidate()
+        lastTick = Date()
+        let timer = Timer(timeInterval: interval, target: self, selector: #selector(tick), userInfo: nil, repeats: true)
+        RunLoop.main.add(timer, forMode: .common)
+        self.timer = timer
     }
 
     @objc private func tick() {
-        guard let area = dockScreen()?.visibleFrame else { return }
         let now = Date()
-        let elapsed = min(now.timeIntervalSince(lastTick), 0.1)
+        let elapsed = min(now.timeIntervalSince(lastTick), 0.5)
         lastTick = now
         poseClock += elapsed
+        updateDock(elapsed: elapsed, now: now)
+        guard let ground = ground() else { return }
 
         let oldPose = dog.pose
         let anyInput = CGEventType(rawValue: ~0)!
-        dog.update(elapsed: elapsed, area: area, cursorX: NSEvent.mouseLocation.x,
-                   idleSeconds: CGEventSource.secondsSinceLastEventType(.combinedSessionState, eventType: anyInput))
+        dog.update(elapsed: elapsed, span: ground.span,
+                   idleSeconds: CGEventSource.secondsSinceLastEventType(.combinedSessionState, eventType: anyInput),
+                   using: &random)
         if dog.pose != oldPose { poseClock = 0 }
         if dog.isOnGround && dog.pose != .sleep { greetIfNeeded() }
 
@@ -90,10 +126,13 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         if !strip.isEmpty { view.image = strip[Int(poseClock * frameRate) % strip.count] }
         view.facingLeft = dog.facingLeft
         if view.speech != nil && now > speechEnds { view.speech = nil }
-        view.needsDisplay = true
 
-        let ground = area.minY + Configuration.dockOffset
-        panel.setFrameOrigin(NSPoint(x: (dog.x - windowSize.width / 2).rounded(), y: (ground + dog.height).rounded()))
+        let origin = NSPoint(x: (dog.x - windowSize.width / 2).rounded(),
+                             y: (ground.y + Configuration.dockOffset + dog.height).rounded())
+        if panel.frame.origin != origin { panel.setFrameOrigin(origin) }
+
+        let isMoving = dog.isMoving || hiddenDock.isSliding
+        startTimer(interval: isMoving ? Configuration.movingInterval : Configuration.restingInterval)
     }
 
     // MARK: Speech
@@ -114,16 +153,17 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
 
     private func pet() {
         dog.hop()
+        startTimer(interval: Configuration.movingInterval)
         say(["Woof!", "♥", "\(Configuration.dogName) is happy"].randomElement()!, for: 2)
     }
 
     private func carry(to point: NSPoint) {
-        guard let area = dockScreen()?.visibleFrame else { return }
-        dog.carry(to: point, in: area)
+        guard let ground = ground() else { return }
+        dog.carry(to: point, ground: ground.y, span: ground.span)
+        startTimer(interval: Configuration.movingInterval)
     }
+}
 
-    @objc private func toggleFollow(_ item: NSMenuItem) {
-        dog.followsCursor.toggle()
-        item.state = dog.followsCursor ? .on : .off
-    }
+private extension ClosedRange where Bound == CGFloat {
+    var middle: CGFloat { (lowerBound + upperBound) / 2 }
 }

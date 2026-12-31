@@ -8,13 +8,13 @@ DogPet is at an early stage. It is written in Swift and AppKit, with no third-pa
 
 ## What Misty does
 
-- Walks along the bottom of the screen towards your cursor, and sits when she gets close. You can turn this off.
+- Strolls along the top of the Dock, stopping to sit and rest. If your Dock is hidden, she walks along the bottom of the screen and moves up when it opens. If it's on the left or right, she sits in the corner beside it.
 - Falls asleep when you haven't touched the Mac for two minutes.
 - Hops and shows a speech bubble when you click her.
 - Can be picked up and dropped with the mouse.
 - Greets you at different times of day.
 
-To turn off **Follow my cursor** or quit, use the 🐕 icon in the menu bar, or right-click Misty.
+To quit, use the 🐕 icon in the menu bar, or right-click Misty.
 
 ## Build and run
 
@@ -39,7 +39,7 @@ swift test
 
 ## Privacy
 
-DogPet makes no network requests and has no accounts or analytics. To know when to nap, it asks macOS how long it has been since the last input. It doesn't read what you type.
+DogPet makes no network requests and has no accounts or analytics. To know when to nap, it asks macOS how long it has been since the last input. It doesn't read what you type. To find the Dock's edges, it reads the Dock's settings and counts the open apps. This needs no special permission.
 
 ## Project files
 
@@ -53,6 +53,8 @@ DogPet makes no network requests and has no accounts or analytics. To know when 
 | `build.sh` | Builds, signs (ad hoc) and opens the app |
 
 Size, walking speed, nap delay and similar values are in `Sources/DogPet/Configuration.swift`. Run `bash build.sh` again after changing them.
+
+macOS doesn't tell apps how wide the Dock is, so DogPet estimates it. If Misty stops short of the Dock's ends or walks past them, change `dockWidthAdjustment`.
 
 ## Changing Misty's look
 

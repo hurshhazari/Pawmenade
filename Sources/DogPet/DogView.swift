@@ -2,9 +2,9 @@ import AppKit
 
 /// Draws the dog and its speech bubble, and reports clicks and drags.
 final class DogView: NSView {
-    var image: CGImage?
-    var facingLeft = false
-    var speech: String?
+    var image: CGImage? { didSet { if image !== oldValue { needsDisplay = true } } }
+    var facingLeft = false { didSet { if facingLeft != oldValue { needsDisplay = true } } }
+    var speech: String? { didSet { if speech != oldValue { needsDisplay = true } } }
     var onClick: () -> Void = {}
     var onDrag: (NSPoint) -> Void = { _ in }
     var onDrop: () -> Void = {}
