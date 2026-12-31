@@ -59,9 +59,13 @@ public struct Pet {
     public var restPoint: CGFloat { destination ?? x }
     public var isOnGround: Bool { !isHeld && height == 0 }
     public var isMoving: Bool {
-        !isOnGround || flight.isActive || pose == .walk || pose == .happy || shakeRemaining > 0 || dashesLeft > 0
+        !isOnGround || flight.isActive || isWalking || pose == .walk || pose == .happy || shakeRemaining > 0 || dashesLeft > 0
     }
     public var isRunning: Bool { pace > 1 }
+    /// Whether the pet's only movement is a walk, which looks smooth with fewer updates.
+    public var isStrolling: Bool {
+        isOnGround && !flight.isActive && pose == .walk && !isRunning && shakeRemaining <= 0 && dashesLeft == 0
+    }
     /// Whether the pet can take part in something: not held, in the air or between screens.
     var isFree: Bool { isOnGround && !flight.isActive && leaving == nil }
     var isWalking: Bool { destination != nil }
@@ -292,6 +296,8 @@ public struct Pet {
         to destination: CGFloat, elapsed: Double, using random: inout Random
     ) {
         let gap = destination - x
+        // A resting pet has long updates, and would leap forward if its first step used all of one.
+        let elapsed = pose == .walk ? elapsed : min(elapsed, UpdateRate.moving)
         let step = profile.walkSpeed * speedMultiplier * pace * CGFloat(elapsed)
         pose = .walk
         facingLeft = gap < 0

@@ -60,6 +60,9 @@ final class PetController {
         panel.setContentSize(NSSize(width: 200, height: size + 28))   // room for a speech bubble
     }
 
+    /// Whether macOS shows any part of the window. Also true before the pet first appears, so that it can.
+    var canBeSeen: Bool { !isShown || panel.occlusionState.contains(.visible) }
+
     func setShown(_ shown: Bool) {
         guard shown != isShown else { return }
         isShown = shown
@@ -86,7 +89,7 @@ final class PetController {
         case .happy:       frameRate = Configuration.happyFrameRate
         case .sit, .sleep: frameRate = Configuration.restingFrameRate
         }
-        if !strip.isEmpty { view.image = strip[Int(poseClock * frameRate) % strip.count] }
+        if !strip.isEmpty { view.image = strip[Int((poseClock * frameRate).rounded()) % strip.count] }
         view.facingLeft = pet.facingLeft
         if view.speech != nil && now > speechEnds { view.speech = nil }
 

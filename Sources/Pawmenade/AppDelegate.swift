@@ -29,12 +29,16 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, NSMenu
     private lazy var dock = DockReader.read(widthAdjustment: settings.dockWidthAdjustment)
     private var dockReadAt = Date()
     private var hiddenDock = HiddenDock()
+    /// Where each pet can stand. Empty until something asks for it after an update.
+    private var grounds: [[Walkway]] = []
     private lazy var pomodoro = PomodoroTimer(focusMinutes: Double(settings.focusMinutes), breakMinutes: Double(settings.breakMinutes))
 
     private static let quietKey = "hiddenUntil"
     private var quiet = QuietMode(endsAt: UserDefaults.standard.object(forKey: quietKey) as? Date)
 
     private var lastTick = Date()
+    private var idleSeconds = 0.0
+    private var idleReadAt = Date.distantPast
     private var lastGreeting = ""
 
     func applicationDidFinishLaunching(_ notification: Notification) {
@@ -46,7 +50,14 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, NSMenu
         toyController.onDrag = { [weak self] in self?.carryBall(to: $0) }
         toyController.onDrop = { [weak self] in self?.play.dropBall(speed: $0) }
 
-        startTimer(interval: Configuration.movingInterval)
+        for name in [NSWorkspace.didLaunchApplicationNotification, NSWorkspace.didTerminateApplicationNotification] {
+            NSWorkspace.shared.notificationCenter.addObserver(self, selector: #selector(appsChanged), name: name, object: nil)
+        }
+
+        NotificationCenter.default.addObserver(self, selector: #selector(visibilityChanged),
+                                               name: NSWindow.didChangeOcclusionStateNotification, object: nil)
+
+        startTimer(interval: UpdateRate.moving)
     }
 
     // MARK: Setup
@@ -103,6 +114,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, NSMenu
     // MARK: Settings
 
     private func applySettings() {
+        grounds = []
         updateControllers()
         for controller in controllers {
             controller.apply(settings[controller.pet.profile])
@@ -141,7 +153,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, NSMenu
         let offset = (CGFloat(index) - CGFloat(store.pets.count - 1) / 2) * size
         let controller = PetController(profile: profile, x: (walkways(for: index).first?.span.middle ?? 400) + offset,
                                        size: size, menu: menu)
-        controller.onStartMoving = { [weak self] in self?.startTimer(interval: Configuration.movingInterval) }
+        controller.onStartMoving = { [weak self] in self?.startTimer(interval: UpdateRate.moving) }
         controller.onClick = { [weak self, weak controller] in controller.map { self?.clicked($0) } }
         controller.onTouch = { [weak self, weak controller] in
             guard let self, let index = self.controllers.firstIndex(where: { $0 === controller }) else { return }
@@ -243,7 +255,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, NSMenu
         pomodoro.startFocus(at: Date())
         controllers.first?.say("Focus time!", for: 4)
         if settings.hasSurprises { withPets { play, pets, walkways in play.settleFriends(&pets, walkways: walkways) } }
-        startTimer(interval: Configuration.movingInterval)
+        startTimer(interval: UpdateRate.moving)
     }
 
     @objc private func stopTimer() {
@@ -269,7 +281,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, NSMenu
 
     @objc private func giveTreat() {
         withPets { play, pets, walkways in play.giveTreat(to: pets, walkways: walkways, using: &random) }
-        startTimer(interval: Configuration.movingInterval)
+        startTimer(interval: UpdateRate.moving)
     }
 
     @objc private func toggleBall() {
@@ -278,12 +290,12 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, NSMenu
         } else {
             withPets { play, pets, walkways in play.startBall(with: pets, walkways: walkways) }
         }
-        startTimer(interval: Configuration.movingInterval)
+        startTimer(interval: UpdateRate.moving)
     }
 
     private func carryBall(to point: NSPoint) {
         withPets { play, _, walkways in play.carryBall(to: point, walkways: walkways) }
-        startTimer(interval: Configuration.movingInterval)
+        startTimer(interval: UpdateRate.moving)
     }
 
     /// Lets a game read and change the pets.
@@ -321,34 +333,47 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, NSMenu
         } ?? NSScreen.screens.first
     }
 
-    /// Where a pet can stand on each screen, the Dock's first: the top of the Dock, or beside a Dock on
-    /// the side, one place for each pet. Other screens have no Dock, so pets use the bottom edge.
     private func walkways(for index: Int) -> [Walkway] {
-        guard let dockScreen = dockScreen() else { return [] }
+        if grounds.isEmpty { grounds = findWalkways() }
+        return grounds[index]
+    }
+
+    /// Where each pet can stand on each screen, the Dock's first: the top of the Dock, or beside a Dock on
+    /// the side, one place for each pet. Other screens have no Dock, so pets use the bottom edge.
+    private func findWalkways() -> [[Walkway]] {
+        guard let dockScreen = dockScreen() else { return store.pets.map { _ in [] } }
         let area = dockScreen.visibleFrame
-        let size = self.size(of: store.pets[index])
-        let inset = store.pets.prefix(index).map(self.size(of:)).reduce(0, +)
-        let span: ClosedRange<CGFloat>
-        switch dock.side {
-        case .bottom: span = dock.estimate.span(on: dockScreen.frame)
-        case .left:   span = (area.minX + inset)...(area.minX + inset + size)
-        case .right:  span = (area.maxX - inset - size)...(area.maxX - inset)
+        let others = NSScreen.screens.filter { $0 != dockScreen }.map { Walkway(screen: $0.number, bottomOf: $0.frame) }
+        var inset: CGFloat = 0
+        return store.pets.map { pet in
+            let size = self.size(of: pet)
+            let span: ClosedRange<CGFloat>
+            switch dock.side {
+            case .bottom: span = dock.estimate.span(on: dockScreen.frame)
+            case .left:   span = (area.minX + inset)...(area.minX + inset + size)
+            case .right:  span = (area.maxX - inset - size)...(area.maxX - inset)
+            }
+            inset += size
+            return [Walkway(screen: dockScreen.number, frame: dockScreen.frame, span: span, y: area.minY + hiddenDock.lift)] + others
         }
-        let home = Walkway(screen: dockScreen.number, frame: dockScreen.frame, span: span, y: area.minY + hiddenDock.lift)
-        return [home] + NSScreen.screens.filter { $0 != dockScreen }.map { Walkway(screen: $0.number, bottomOf: $0.frame) }
     }
 
     private func readDock(at now: Date) {
         dock = DockReader.read(widthAdjustment: settings.dockWidthAdjustment)
         dockReadAt = now
+        grounds = []
     }
 
+    /// The Dock shows open apps, so its width changes with them.
+    @objc private func appsChanged() { readDock(at: Date()) }
+
+    private var hasHiddenDock: Bool { dock.isHidden && dock.side == .bottom }
+
     private func updateDock(elapsed: Double, now: Date) {
-        if now.timeIntervalSince(dockReadAt) > 5 { readDock(at: now) }
+        if now.timeIntervalSince(dockReadAt) > 60 { readDock(at: now) }
         guard let screen = dockScreen() else { return }
-        let canOpen = dock.isHidden && dock.side == .bottom
         hiddenDock.update(elapsed: elapsed, cursor: NSEvent.mouseLocation, screen: screen.frame,
-                          dockHeight: canOpen ? dock.estimate.height : 0)
+                          dockHeight: hasHiddenDock ? dock.estimate.height : 0)
     }
 
     // MARK: Animation
@@ -358,31 +383,49 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, NSMenu
         timer?.invalidate()
         lastTick = Date()
         let timer = Timer(timeInterval: interval, target: self, selector: #selector(tick), userInfo: nil, repeats: true)
+        timer.tolerance = interval / 10   // lets macOS wake the processor less often
         RunLoop.main.add(timer, forMode: .common)
         self.timer = timer
     }
 
     @objc private func tick() {
         let now = Date()
-        let elapsed = min(now.timeIntervalSince(lastTick), 0.5)
+        let elapsed = min(now.timeIntervalSince(lastTick), 1)
         lastTick = now
         let phaseChanged = pomodoro.update(now: now)
-        if quiet.isActive(at: now) {
+        let isQuiet = quiet.isActive(at: now)
+        if isQuiet {
             controllers.forEach { $0.setShown(false) }
             play.end()
             toyController.show(nil)
-            startTimer(interval: Configuration.hiddenInterval)
-            return
-        }
-
-        updateDock(elapsed: elapsed, now: now)
-        if phaseChanged {
+        } else if phaseChanged {
             controllers.first?.say(pomodoro.phase == .onBreak ? "Break time!" : "Break's over!", for: 10)
             if pomodoro.phase == .onBreak && settings.hasSurprises { controllers.forEach { $0.pet.startZoomies() } }
             if !settings.isMuted { NSSound(named: Configuration.timerSound)?.play() }
         }
-        let anyInput = CGEventType(rawValue: ~0)!
-        let idleSeconds = CGEventSource.secondsSinceLastEventType(.combinedSessionState, eventType: anyInput)
+        let isHidden = isQuiet || !canSeePets
+        if !isHidden { movePets(elapsed: elapsed, now: now) }
+        let isMoving = hiddenDock.isSliding || play.toy?.isMoving == true
+        startTimer(interval: UpdateRate.interval(isHidden: isHidden, isMoving: isMoving, pets: controllers.map(\.pet),
+                                                 hasHiddenDock: hasHiddenDock, idleSeconds: idleSeconds))
+    }
+
+    /// Whether at least one pet can be seen, and isn't covered or on a display that is off.
+    private var canSeePets: Bool { controllers.contains(where: \.canBeSeen) }
+
+    /// Wakes the pets as soon as they can be seen again. `tick` notices when they can't.
+    @objc private func visibilityChanged() {
+        if canSeePets { startTimer(interval: UpdateRate.moving) }
+    }
+
+    private func movePets(elapsed: Double, now: Date) {
+        updateDock(elapsed: elapsed, now: now)
+        grounds = []
+        if now.timeIntervalSince(idleReadAt) >= 1 {
+            let anyInput = CGEventType(rawValue: ~0)!
+            idleSeconds = CGEventSource.secondsSinceLastEventType(.combinedSessionState, eventType: anyInput)
+            idleReadAt = now
+        }
         for (index, controller) in controllers.enumerated() {
             let others = controllers.filter { $0 !== controller }.map(\.pet)
             controller.update(elapsed: elapsed, now: now, walkways: walkways(for: index), others: others,
@@ -391,9 +434,6 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, NSMenu
         }
         updatePlay(elapsed: elapsed, now: now, idleSeconds: idleSeconds)
         greetIfNeeded()
-
-        let isMoving = hiddenDock.isSliding || play.toy?.isMoving == true || controllers.contains { $0.pet.isMoving }
-        startTimer(interval: isMoving ? Configuration.movingInterval : Configuration.restingInterval)
     }
 
     // MARK: Speech

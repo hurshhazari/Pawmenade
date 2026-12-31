@@ -92,7 +92,8 @@ final class WalkwayTests: XCTestCase {
 
     /// Steps a roaming pet and returns its height above the bottom of the laptop screen.
     private func roam(on walkways: [Walkway], canRoam: Bool = true, mode: Pet.Mode = .onBreak) -> CGFloat {
-        pet.update(elapsed: 1.0 / 30, walkways: walkways, canRoam: canRoam, mode: mode, idleSeconds: 0, using: &random)
+        let elapsed = UpdateRate.interval(isHidden: false, isMoving: false, pets: [pet], hasHiddenDock: false, idleSeconds: 0)
+        pet.update(elapsed: min(elapsed, UpdateRate.strolling), walkways: walkways, canRoam: canRoam, mode: mode, idleSeconds: 0, using: &random)
         return pet.ground(in: walkways)! + pet.height
     }
 
@@ -119,7 +120,7 @@ final class WalkwayTests: XCTestCase {
                 for _ in 0..<(30 * 300) {
                     let newY = roam(on: [laptop, monitor])
                     XCTAssertLessThan(abs(newY - y), 25, "\(profile.name) jumped from \(y) to \(newY) at \(pet.x)")
-                    XCTAssertLessThan(abs(pet.x - x), 7)
+                    XCTAssertLessThan(abs(pet.x - x), 10)
                     // Never inside the laptop's ledge or the Dock.
                     if pet.x > -47 { XCTAssertGreaterThanOrEqual(newY, 0) }
                     if (353...1147).contains(pet.x) { XCTAssertGreaterThanOrEqual(newY, 70) }

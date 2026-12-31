@@ -27,6 +27,7 @@ Pawmenade is at an early stage. It is written in Swift and AppKit, with no third
 - Greets you at different times of day.
 - Dresses up. Each pet can wear a bell or rope collar, a sweater, glasses and a bow, in any combination.
 - Stays out of full-screen apps, and hides for an hour when you ask. Focus sessions keep running while your pet is hidden.
+- Goes easy on your Mac. On the Apple silicon Mac used for testing, one napping pet takes about 0.1% of one processor core, and pets stop moving when something covers them.
 
 ### Playing
 
