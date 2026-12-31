@@ -27,6 +27,10 @@ final class AppSettingsTests: XCTestCase {
         settings.focusMinutes = 50
         settings.breakMinutes = 10
         settings.dockWidthAdjustment = -40
+        settings.reminders = [Reminder(), Reminder()]
+        settings.reminders[0].text = "Drink water 💧"
+        settings.reminders[1].minutes = 5
+        settings.reminders[1].isOn = false
         settings.save(to: defaults)
         XCTAssertEqual(AppSettings(from: defaults), settings)
     }
@@ -41,7 +45,24 @@ final class AppSettingsTests: XCTestCase {
         defaults.set(0, forKey: "focusMinutes")
         defaults.set("ten", forKey: "breakMinutes")
         defaults.set(99_999, forKey: "dockWidthAdjustment")
+        defaults.set(Data("woof".utf8), forKey: "reminders")
         XCTAssertEqual(AppSettings(from: defaults), AppSettings())
+    }
+
+    func testABadReminderLosesNothingElse() {
+        defaults.set(Data(#"[{"text": "Stretch", "minutes": 1}, 5, {"text": 7, "minutes": 9999, "isOn": false}, {"text": "Rest", "minutes": "x"}]"#.utf8),
+                     forKey: "reminders")
+        let reminders = AppSettings(from: defaults).reminders
+        XCTAssertEqual(reminders.map(\.text), ["Stretch", "", "Rest"])
+        XCTAssertEqual(reminders.map(\.minutes), [5, 480, 60])
+        XCTAssertEqual(reminders.map(\.isOn), [true, false, true])
+    }
+
+    func testOnlyTenRemindersAreRead() {
+        var settings = AppSettings()
+        settings.reminders = (0..<12).map { _ in Reminder() }
+        settings.save(to: defaults)
+        XCTAssertEqual(AppSettings(from: defaults).reminders, Array(settings.reminders.prefix(10)))
     }
 
     func testEachPetHasItsOwnStyle() {

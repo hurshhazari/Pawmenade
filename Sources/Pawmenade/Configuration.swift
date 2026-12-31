@@ -10,4 +10,8 @@ enum Configuration {
     static let restingFrameRate = 1.5
     /// A sound that comes with macOS, played when a focus session or break ends.
     static let timerSound = "Glass"
+    /// The same, played when a pet shows a reminder.
+    static let reminderSound = "Pop"
+    /// How long a reminder stays, unless the user clicks the pet.
+    static let reminderSeconds = 15.0
 }

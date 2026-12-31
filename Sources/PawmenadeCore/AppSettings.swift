@@ -12,6 +12,7 @@ public struct AppSettings: Equatable {
     /// The pets the user has changed, by id.
     private var styles: [String: PetStyle] = [:]
     public private(set) var presets: [Preset] = []
+    public var reminders: [Reminder] = []
     /// Whether pets sometimes play by themselves.
     public var hasSurprises = true
     public var isMuted = false
@@ -41,6 +42,9 @@ public struct AppSettings: Equatable {
         if let data = defaults.data(forKey: "presets"), let saved = try? JSONDecoder().decode([Readable<Preset>].self, from: data) {
             presets = saved.compactMap(\.value)
         }
+        if let data = defaults.data(forKey: "reminders"), let saved = try? JSONDecoder().decode([Readable<Reminder>].self, from: data) {
+            reminders = Array(saved.compactMap(\.value).prefix(Reminder.limit))
+        }
         hasSurprises = defaults.object(forKey: "hasSurprises") as? Bool ?? hasSurprises
         isMuted = defaults.object(forKey: "isMuted") as? Bool ?? isMuted
         focusMinutes = number("focusMinutes", in: Self.focusRange) ?? focusMinutes
@@ -52,6 +56,7 @@ public struct AppSettings: Equatable {
         defaults.set(defaultPets.map(\.id), forKey: "defaultPets")
         if let data = try? JSONEncoder().encode(styles) { defaults.set(data, forKey: "petStyles") }
         if let data = try? JSONEncoder().encode(presets) { defaults.set(data, forKey: "presets") }
+        if let data = try? JSONEncoder().encode(reminders) { defaults.set(data, forKey: "reminders") }
         defaults.set(hasSurprises, forKey: "hasSurprises")
         defaults.set(isMuted, forKey: "isMuted")
         defaults.set(focusMinutes, forKey: "focusMinutes")
@@ -97,7 +102,7 @@ public struct AppSettings: Equatable {
     }
 }
 
-/// A saved value, or nil if it can't be read, so that one bad preset doesn't lose the others.
+/// A saved value, or nil if it can't be read, so that one bad preset or reminder doesn't lose the others.
 private struct Readable<Value: Decodable>: Decodable {
     let value: Value?
     init(from decoder: Decoder) { value = try? Value(from: decoder) }

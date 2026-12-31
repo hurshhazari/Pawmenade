@@ -26,10 +26,12 @@ final class PetView: NSView {
     var onStroke: () -> Void = {}
     /// A click with a slightly shaky hand is still a click.
     private static let dragThreshold: CGFloat = 4
-    /// Ends text that is too wide with "…".
+    /// Height above the pet for a speech bubble with two lines of text.
+    static let speechRoom: CGFloat = 42
+    private static let speechTextHeight: CGFloat = 28
     private static let speechStyle: NSParagraphStyle = {
         let style = NSMutableParagraphStyle()
-        style.lineBreakMode = .byTruncatingTail
+        style.alignment = .center
         return style
     }()
     private let sprite = SpriteView(frame: .zero)
@@ -61,13 +63,15 @@ final class PetView: NSView {
                 .foregroundColor: NSColor.black,
                 .paragraphStyle: Self.speechStyle,
             ])
-            var size = text.size()
-            size.width = min(size.width.rounded(.up), bounds.width - 16)
-            let bubble = NSRect(x: (bounds.width - size.width) / 2 - 8, y: bounds.height - size.height - 8,
+            let options: NSString.DrawingOptions = [.usesLineFragmentOrigin, .truncatesLastVisibleLine]   // ends long text with "…"
+            let limit = NSSize(width: bounds.width - 16, height: Self.speechTextHeight)
+            var size = text.boundingRect(with: limit, options: options).size
+            size.width = min(size.width.rounded(.up), limit.width)
+            let bubble = NSRect(x: (bounds.width - size.width) / 2 - 8, y: petSize + 6,
                                 width: size.width + 16, height: size.height + 6)
             NSColor.white.setFill()
             NSBezierPath(roundedRect: bubble, xRadius: 5, yRadius: 5).fill()
-            text.draw(in: NSRect(x: bubble.minX + 8, y: bubble.minY + 3, width: size.width, height: size.height))
+            text.draw(with: NSRect(x: bubble.minX + 8, y: bubble.minY + 3, width: size.width, height: size.height), options: options)
         }
     }
 

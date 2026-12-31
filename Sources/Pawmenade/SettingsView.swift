@@ -9,6 +9,7 @@ struct SettingsView: View {
         TabView {
             PetSettings(store: store).tabItem { Text("Pets") }
             StyleSettings(store: store).tabItem { Text("Each Pet") }
+            ReminderSettings(store: store).tabItem { Text("Reminders") }
             GeneralSettings(store: store).tabItem { Text("General") }
         }
         .padding(20)
@@ -152,6 +153,43 @@ private func durationPicker(_ title: String, _ duration: Binding<PetStyle.Durati
         Text("Short").tag(PetStyle.Duration.short)
         Text("Normal").tag(PetStyle.Duration.normal)
         Text("Long").tag(PetStyle.Duration.long)
+    }
+}
+
+private struct ReminderSettings: View {
+    @ObservedObject var store: SettingsStore
+
+    var body: some View {
+        VStack(alignment: .leading) {
+            ForEach($store.settings.reminders) { $reminder in
+                let name = reminder.cleanText.isEmpty ? "New reminder" : reminder.cleanText
+                HStack {
+                    Toggle("On", isOn: $reminder.isOn)
+                        .labelsHidden()
+                        .accessibilityLabel("\(name), on")
+                    TextField("Drink water", text: $reminder.text)
+                        .textFieldStyle(.roundedBorder)
+                        .accessibilityLabel("\(name), text")
+                    Stepper(value: $reminder.minutes, in: Reminder.intervalRange, step: 5) {
+                        Text("Every \(reminder.minutes) min").frame(width: 90, alignment: .trailing)
+                    }
+                    .fixedSize()
+                    .accessibilityLabel("\(name), minutes between reminders")
+                    .accessibilityValue("\(reminder.minutes)")
+                    Button(role: .destructive) {
+                        store.settings.reminders.removeAll { $0.id == reminder.id }
+                    } label: {
+                        Image(systemName: "trash")
+                    }
+                    .accessibilityLabel("Delete \(name)")
+                }
+            }
+            Button("Add Reminder") { store.settings.reminders.append(Reminder()) }
+                .disabled(store.settings.reminders.count >= Reminder.limit)
+            note("Up to \(Reminder.limit) reminders, with up to \(Reminder.textLength) characters each. Click the pet to dismiss one.")
+            note("Reminders wait during focus and while you're away. They appear at the break.")
+        }
+        .padding()
     }
 }
 

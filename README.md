@@ -25,6 +25,7 @@ Pawmenade is at an early stage. It is written in Swift and AppKit, with no third
 - Visits your other screens. Where two screens meet side by side, your pet sometimes walks across, jumping up or dropping down if one sits lower. On a screen without the Dock, pets walk along the bottom edge. If you disconnect a screen, its pets return to the Dock.
 - Can be picked up and dropped with the mouse, including onto another screen. Let go mid-swing and your pet flies, bounces and shakes itself off.
 - Greets you at different times of day.
+- Reminds you to drink water, stretch or anything else you type, as often as you like.
 - Dresses up. Each pet can wear a bell or rope collar, a sweater, glasses and a bow, in any combination.
 - Stays out of full-screen apps, and hides for an hour when you ask. Focus sessions keep running while your pet is hidden.
 - Goes easy on your Mac. On the Apple silicon Mac used for testing, one napping pet takes about 0.1% of one processor core, and pets stop moving when something covers them.
@@ -38,6 +39,16 @@ Pawmenade is at an early stage. It is written in Swift and AppKit, with no third
 Pets also play by themselves now and then. They race from end to end, especially when a break starts. They meet nose to nose, and dogs may chase each other. Cats have been known to push a mug off the Dock; click the cat to stop it. When a focus session starts, two pets that go well together nap side by side. You can turn all of this off in Settings.
 
 Games stop during focus sessions.
+
+### Reminders
+
+Add reminders in Settings, each with your own text and interval. When one is due, a pet hops and shows it in a speech bubble for 15 seconds. Click the pet to dismiss it sooner.
+
+Reminders wait during focus sessions and appear at the break, one after the other. They also wait while your pets are hidden or covered by another app, and when you haven't touched the Mac for five minutes. One that waited appears once, however long you were away.
+
+All intervals start again when Pawmenade opens.
+
+### The menu
 
 The **Pets** menu shows a single pet or a pair that goes well together. For any other mix, use Settings. Your saved presets are in this menu too.
 
@@ -57,10 +68,12 @@ The **Each Pet** tab changes one pet at a time. Choose the pet next to **Change*
 - **Phrases.** Write what the pet says when clicked, one phrase on each line. Leave it empty for the pet's own phrases. The cats may still answer "...".
 - **Collar, sweater, glasses and bow.** Misty starts with a bell and Cymbal with a rope collar, and you can take them off. Collars are hidden while a pet sleeps with its chin down. The menu bar icon doesn't change.
 
+The **Reminders** tab holds up to 10 reminders. Each has a switch, a text of up to 40 characters, and an interval from 5 minutes to 8 hours. Changing the interval, or switching a reminder on, starts its interval again.
+
 The **General** tab has the rest.
 
 - **Focus and break times.** The defaults are 25 and 5 minutes.
-- **Mute sounds.** A short sound plays when a focus session or break ends, unless you mute it.
+- **Mute sounds.** A short sound plays when a focus session or break ends, and a softer one with each reminder, unless you mute them.
 - **Dock width.** macOS doesn't tell apps how wide the Dock is, so Pawmenade estimates it. Adjust this if your pet stops short of the Dock's ends or walks past them.
 - **Open at login.** Needs macOS 13 or later.
 
@@ -89,7 +102,7 @@ swift test
 
 ## Privacy
 
-Pawmenade makes no network requests and has no accounts or analytics. To know when to nap, it asks macOS how long it has been since the last input. It doesn't read what you type. To find the Dock's edges, it reads the Dock's settings and counts the open apps. It follows the cursor to notice strokes over your pet, and to tell when a hidden Dock opens. None of this needs special permission.
+Pawmenade makes no network requests and has no accounts or analytics. To know when to nap, it asks macOS how long it has been since the last input. It doesn't read what you type in other apps. Your reminders and phrases are saved only on your Mac. To find the Dock's edges, it reads the Dock's settings and counts the open apps. It follows the cursor to notice strokes over your pet, and to tell when a hidden Dock opens. None of this needs special permission.
 
 ## Project files
 

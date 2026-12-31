@@ -40,6 +40,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, NSMenu
     private var idleSeconds = 0.0
     private var idleReadAt = Date.distantPast
     private var lastGreeting = ""
+    private var schedule = ReminderSchedule()
 
     func applicationDidFinishLaunching(_ notification: Notification) {
         setUpMenu()
@@ -253,6 +254,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, NSMenu
 
     @objc private func startFocus() {
         pomodoro.startFocus(at: Date())
+        controllers.forEach { $0.stopSpeaking() }   // reminders never appear during focus
         controllers.first?.say("Focus time!", for: 4)
         if settings.hasSurprises { withPets { play, pets, walkways in play.settleFriends(&pets, walkways: walkways) } }
         startTimer(interval: UpdateRate.moving)
@@ -399,12 +401,14 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, NSMenu
             play.end()
             toyController.show(nil)
         } else if phaseChanged {
+            controllers.first?.stopSpeaking()
             controllers.first?.say(pomodoro.phase == .onBreak ? "Break time!" : "Break's over!", for: 10)
             if pomodoro.phase == .onBreak && settings.hasSurprises { controllers.forEach { $0.pet.startZoomies() } }
             if !settings.isMuted { NSSound(named: Configuration.timerSound)?.play() }
         }
         let isHidden = isQuiet || !canSeePets
         if !isHidden { movePets(elapsed: elapsed, now: now) }
+        remindIfNeeded(now: now, isHidden: isHidden)
         let isMoving = hiddenDock.isSliding || play.toy?.isMoving == true
         startTimer(interval: UpdateRate.interval(isHidden: isHidden, isMoving: isMoving, pets: controllers.map(\.pet),
                                                  hasHiddenDock: hasHiddenDock, idleSeconds: idleSeconds))
@@ -446,6 +450,17 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, NSMenu
         guard text != lastGreeting else { return }
         lastGreeting = text
         speaker.say(text, for: 6)
+    }
+
+    /// Reminders wait until the user can see them and isn't focusing. Prefers a pet that is awake.
+    private func remindIfNeeded(now: Date, isHidden: Bool) {
+        let speakers = controllers.filter { $0.pet.isOnGround && $0.canBeSeen }
+        let speaker = speakers.first { $0.pet.pose != .sleep } ?? speakers.first
+        let canShow = !isHidden && pomodoro.phase != .focus && idleSeconds < ReminderSchedule.awayAfter
+            && speaker != nil && !controllers.contains(where: \.isSpeaking)
+        guard let reminder = schedule.update(now: now, reminders: settings.reminders, canShow: canShow) else { return }
+        speaker?.remind(reminder.cleanText)
+        if !settings.isMuted { NSSound(named: Configuration.reminderSound)?.play() }
     }
 
     // MARK: Clicks

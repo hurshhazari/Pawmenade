@@ -19,6 +19,8 @@ final class PetController {
     private var phrases: [String] = []
     private var poseClock = 0.0
     private var speechEnds = Date.distantPast
+    /// Whether the pet is saying a reminder, which only a click, the focus timer or time removes.
+    private var isReminding = false
     private var isShown = false
     private var random = SystemRandomNumberGenerator()
 
@@ -31,7 +33,7 @@ final class PetController {
         panel = makeOverlayPanel(showing: view)
 
         view.menu = menu
-        view.onClick = { [weak self] in self?.onTouch(); self?.onClick() }
+        view.onClick = { [weak self] in self?.click() }
         view.onStroke = { [weak self] in self?.stroke() }
         view.onDrag = { [weak self] point in self?.carry(to: point) }
         view.onDrop = { [weak self] speed in self?.pet.drop(speed: speed) }
@@ -41,7 +43,7 @@ final class PetController {
     func show(_ profile: PetProfile) {
         pet.profile = profile
         accessories = nil
-        view.speech = nil
+        stopSpeaking()
     }
 
     func apply(_ style: PetStyle) {
@@ -57,7 +59,7 @@ final class PetController {
             frames = loadFrames(of: pet.profile, wearing: wanted)
         }
         view.petSize = size
-        panel.setContentSize(NSSize(width: 200, height: size + 28))   // room for a speech bubble
+        panel.setContentSize(NSSize(width: 200, height: size + PetView.speechRoom))
     }
 
     /// Whether macOS shows any part of the window. Also true before the pet first appears, so that it can.
@@ -69,7 +71,7 @@ final class PetController {
         if shown {
             panel.orderFrontRegardless()
         } else {
-            view.speech = nil
+            stopSpeaking()
             panel.orderOut(nil)
         }
     }
@@ -91,7 +93,7 @@ final class PetController {
         }
         if !strip.isEmpty { view.image = strip[Int((poseClock * frameRate).rounded()) % strip.count] }
         view.facingLeft = pet.facingLeft
-        if view.speech != nil && now > speechEnds { view.speech = nil }
+        if view.speech != nil && now > speechEnds { stopSpeaking() }
 
         let origin = NSPoint(x: (pet.x - panel.frame.width / 2).rounded(),
                              y: (ground + Configuration.dockOffset + pet.height).rounded())
@@ -99,12 +101,24 @@ final class PetController {
         setShown(true)
     }
 
+    /// Does nothing during a reminder. Call `stopSpeaking` first to replace it.
     func say(_ text: String, for seconds: Double) {
+        guard !isReminding else { return }
         view.speech = text
         speechEnds = Date().addingTimeInterval(seconds)
     }
 
-    func stopSpeaking() { view.speech = nil }
+    func stopSpeaking() {
+        view.speech = nil
+        isReminding = false
+    }
+
+    func remind(_ text: String) {
+        pet.hop()
+        onStartMoving()
+        say(text, for: Configuration.reminderSeconds)
+        isReminding = true
+    }
 
     /// Answers a click with a hop, or ignores it.
     func answer() {
@@ -115,6 +129,11 @@ final class PetController {
         pet.hop()
         onStartMoving()
         say(reply, for: 2)
+    }
+
+    private func click() {
+        onTouch()
+        if isReminding { stopSpeaking() } else { onClick() }
     }
 
     private func stroke() {
