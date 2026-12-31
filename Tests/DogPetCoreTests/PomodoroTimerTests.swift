@@ -43,6 +43,15 @@ final class PomodoroTimerTests: XCTestCase {
         XCTAssertFalse(timer.update(now: minutes(184)))
     }
 
+    func testNewTimesStartWithTheNextPhase() {
+        timer.startFocus(at: start)
+        timer.focusMinutes = 50
+        timer.breakMinutes = 10
+        XCTAssertEqual(timer.minutesLeft(at: start), 25)
+        XCTAssertTrue(timer.update(now: minutes(25)))
+        XCTAssertEqual(timer.minutesLeft(at: minutes(25)), 10)
+    }
+
     func testMinutesLeftRoundsUp() {
         XCTAssertEqual(timer.minutesLeft(at: start), 0)
         timer.startFocus(at: start)

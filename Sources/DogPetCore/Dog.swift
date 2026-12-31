@@ -10,8 +10,8 @@ public struct Dog {
     private static let usualRest = 4.0...12.0
     private static let breakRest = 1.0...3.0
 
-    private let size: CGFloat
-    private let walkSpeed: CGFloat
+    public var size: CGFloat
+    public var walkSpeed: CGFloat
     private let napAfterSeconds: Double
 
     /// Horizontal centre of the dog, in screen coordinates.

@@ -5,13 +5,13 @@ import DogPetCore
 enum DockReader {
     enum Side { case left, bottom, right }
 
-    struct Settings {
+    struct Reading {
         let side: Side
         let isHidden: Bool
         let estimate: DockEstimate
     }
 
-    static func read() -> Settings {
+    static func read(widthAdjustment: Int) -> Reading {
         let defaults = UserDefaults(suiteName: "com.apple.dock")
         let savedSize = defaults?.double(forKey: "tilesize") ?? 0
         let side: Side
@@ -20,12 +20,12 @@ enum DockReader {
         case "right": side = .right
         default:      side = .bottom
         }
-        return Settings(
+        return Reading(
             side: side,
             isHidden: defaults?.bool(forKey: "autohide") ?? false,
             estimate: DockEstimate(iconSize: savedSize > 0 ? savedSize : 48,   // 48 is the macOS default
                                    iconCount: iconCount(defaults),
-                                   widthAdjustment: Configuration.dockWidthAdjustment))
+                                   widthAdjustment: CGFloat(widthAdjustment)))
     }
 
     private static func iconCount(_ defaults: UserDefaults?) -> Int {

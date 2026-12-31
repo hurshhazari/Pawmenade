@@ -57,6 +57,13 @@ final class DogTests: XCTestCase {
         XCTAssertEqual(dog.x, 802)
     }
 
+    func testMovesFullyOntoTheDockWhenItGrows() {
+        dog = Dog(x: 852, size: 96, walkSpeed: 90, napAfterSeconds: 120)
+        dog.size = 144
+        run(seconds: 1)
+        XCTAssertEqual(dog.x, 828)
+    }
+
     func testJumpsToADockOnAnotherScreen() {
         step(span: -1500 ... -500)
         XCTAssertEqual(dog.x, -548)

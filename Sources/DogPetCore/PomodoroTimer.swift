@@ -5,8 +5,9 @@ import Foundation
 public struct PomodoroTimer {
     public enum Phase { case idle, focus, onBreak }
 
-    private let focusMinutes: Double
-    private let breakMinutes: Double
+    /// Changing these leaves the current phase alone.
+    public var focusMinutes: Double
+    public var breakMinutes: Double
     private var endsAt = Date.distantFuture
     public private(set) var phase = Phase.idle
 

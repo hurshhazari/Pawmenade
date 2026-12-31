@@ -9,13 +9,23 @@ DogPet is at an early stage. It is written in Swift and AppKit, with no third-pa
 ## What Misty does
 
 - Strolls along the top of the Dock, stopping to sit and rest. If your Dock is hidden, she walks along the bottom of the screen and moves up when it opens. If it's on the left or right, she sits in the corner beside it.
-- Keeps you company while you work. Start a 25-minute focus session and she naps beside you, then walks around during your 5-minute break. Click her to see how long is left.
+- Keeps you company while you work. Start a focus session and she naps beside you, then walks around during your break. Click her to see how long is left.
 - Falls asleep when you haven't touched the Mac for two minutes.
 - Hops and shows a speech bubble when you click her.
 - Can be picked up and dropped with the mouse.
 - Greets you at different times of day.
 
-To start or stop a focus session, or to quit, click Misty's face in the menu bar or right-click her on the Dock.
+To start or stop a focus session, open Settings or quit, click Misty's face in the menu bar or right-click her on the Dock.
+
+## Settings
+
+- **Size and walking speed.**
+- **Focus and break times.** The defaults are 25 and 5 minutes.
+- **Mute sounds.** A short sound plays when a focus session or break ends, unless you mute it.
+- **Dock width.** macOS doesn't tell apps how wide the Dock is, so DogPet estimates it. Adjust this if Misty stops short of the Dock's ends or walks past them.
+- **Open at login.** Needs macOS 13 or later.
+
+Settings are saved on your Mac.
 
 ## Build and run
 
@@ -53,9 +63,7 @@ DogPet makes no network requests and has no accounts or analytics. To know when 
 | `Scripts/draw_misty.py` | Draws the sprites |
 | `build.sh` | Builds, signs (ad hoc) and opens the app |
 
-Size, walking speed, focus and break times, nap delay and similar values are in `Sources/DogPet/Configuration.swift`. Run `bash build.sh` again after changing them.
-
-macOS doesn't tell apps how wide the Dock is, so DogPet estimates it. If Misty stops short of the Dock's ends or walks past them, change `dockWidthAdjustment`.
+The nap delay, animation speed and other values that aren't in Settings are in `Sources/DogPet/Configuration.swift`. Run `bash build.sh` again after changing them.
 
 ## Changing Misty's look
 

@@ -1,11 +1,16 @@
 import AppKit
 import DogPetCore
+import SwiftUI
 
 /// Connects the dog to the screen: owns the window, the menu and the animation timer.
 final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
-    private let windowSize = NSSize(width: 200, height: Configuration.dogSize + 28)
+    private let store = SettingsStore()
+    private var settings: AppSettings { store.settings }
+    private var dogSize: CGFloat { CGFloat(settings.size.rawValue) }
+    private var windowSize: NSSize { NSSize(width: 200, height: dogSize + 28) }   // room for a speech bubble
     private var panel: NSPanel!
     private var view: DogView!
+    private var settingsWindow: NSWindow?
     private var statusItem: NSStatusItem!
     private let timeLeftItem = NSMenuItem(title: "", action: nil, keyEquivalent: "")
     private let startFocusItem = NSMenuItem(title: "Start Focus", action: #selector(startFocus), keyEquivalent: "")
@@ -13,10 +18,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
     private var timer: Timer?
     private var frames: [Pose: [CGImage]] = [:]
 
-    private var dock = DockReader.read()
+    private lazy var dock = DockReader.read(widthAdjustment: settings.dockWidthAdjustment)
     private var dockReadAt = Date()
     private var hiddenDock = HiddenDock()
-    private var pomodoro = PomodoroTimer(focusMinutes: Configuration.focusMinutes, breakMinutes: Configuration.breakMinutes)
+    private lazy var pomodoro = PomodoroTimer(focusMinutes: Double(settings.focusMinutes), breakMinutes: Double(settings.breakMinutes))
     private var random = SystemRandomNumberGenerator()
 
     private var dog: Dog!
@@ -28,11 +33,13 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
     func applicationDidFinishLaunching(_ notification: Notification) {
         for pose in Pose.allCases { frames[pose] = loadFrames(pose) }
         dog = Dog(x: ground()?.span.middle ?? 400,
-                  size: Configuration.dogSize,
+                  size: dogSize,
                   walkSpeed: Configuration.walkSpeed,
                   napAfterSeconds: Configuration.napAfterSeconds)
         setUpPanel()
         setUpMenu()
+        applySettings()
+        store.onChange = { [weak self] in self?.applySettings() }
         panel.orderFrontRegardless()
 
         startTimer(interval: Configuration.movingInterval)
@@ -66,6 +73,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         menu.addItem(startFocusItem)
         menu.addItem(stopItem)
         menu.addItem(.separator())
+        let settingsItem = NSMenuItem(title: "Settings…", action: #selector(showSettings), keyEquivalent: ",")
+        settingsItem.target = self
+        menu.addItem(settingsItem)
         menu.addItem(NSMenuItem(title: "Quit \(Configuration.dogName)", action: #selector(NSApplication.terminate(_:)), keyEquivalent: "q"))
         view.menu = menu
         statusItem = NSStatusBar.system.statusItem(withLength: NSStatusItem.variableLength)
@@ -76,6 +86,36 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         }
         statusItem.button?.setAccessibilityLabel(Configuration.dogName)
         statusItem.menu = menu
+    }
+
+    // MARK: Settings
+
+    private func applySettings() {
+        dog.size = dogSize
+        dog.walkSpeed = Configuration.walkSpeed * settings.speed.multiplier
+        pomodoro.focusMinutes = Double(settings.focusMinutes)
+        pomodoro.breakMinutes = Double(settings.breakMinutes)
+        view.dogSize = dogSize
+        panel.setContentSize(windowSize)
+        readDock(at: Date())
+    }
+
+    @objc private func showSettings() {
+        if settingsWindow == nil {
+            let window = NSWindow(contentViewController: NSHostingController(rootView: SettingsView(store: store)))
+            window.title = "DogPet Settings"
+            window.styleMask = [.titled, .closable]
+            window.isReleasedWhenClosed = false
+            window.center()
+            settingsWindow = window
+        }
+        if #available(macOS 14, *) {
+            NSApp.activate()
+        } else {
+            NSApp.activate(ignoringOtherApps: true)
+        }
+        settingsWindow?.makeKeyAndOrderFront(nil)
+        settingsWindow?.orderFrontRegardless()   // in case macOS declines to activate the app
     }
 
     // MARK: Focus timer
@@ -124,16 +164,18 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         let area = screen.visibleFrame
         switch dock.side {
         case .bottom: return (area.minY + hiddenDock.lift, dock.estimate.span(on: screen.frame))
-        case .left:   return (area.minY, area.minX...(area.minX + Configuration.dogSize))
-        case .right:  return (area.minY, (area.maxX - Configuration.dogSize)...area.maxX)
+        case .left:   return (area.minY, area.minX...(area.minX + dogSize))
+        case .right:  return (area.minY, (area.maxX - dogSize)...area.maxX)
         }
     }
 
+    private func readDock(at now: Date) {
+        dock = DockReader.read(widthAdjustment: settings.dockWidthAdjustment)
+        dockReadAt = now
+    }
+
     private func updateDock(elapsed: Double, now: Date) {
-        if now.timeIntervalSince(dockReadAt) > 5 {
-            dock = DockReader.read()
-            dockReadAt = now
-        }
+        if now.timeIntervalSince(dockReadAt) > 5 { readDock(at: now) }
         guard let screen = dockScreen() else { return }
         let canOpen = dock.isHidden && dock.side == .bottom
         hiddenDock.update(elapsed: elapsed, cursor: NSEvent.mouseLocation, screen: screen.frame,
@@ -159,6 +201,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         updateDock(elapsed: elapsed, now: now)
         if pomodoro.update(now: now) {
             say(pomodoro.phase == .onBreak ? "Break time!" : "Break's over!", for: 10)
+            if !settings.isMuted { NSSound(named: Configuration.timerSound)?.play() }
         }
         guard let ground = ground() else { return }
 

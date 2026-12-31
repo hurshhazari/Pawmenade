@@ -4,6 +4,7 @@ import AppKit
 final class DogView: NSView {
     var image: CGImage? { didSet { if image !== oldValue { needsDisplay = true } } }
     var facingLeft = false { didSet { if facingLeft != oldValue { needsDisplay = true } } }
+    var dogSize: CGFloat = 0 { didSet { if dogSize != oldValue { needsDisplay = true } } }
     var speech: String? { didSet { if speech != oldValue { needsDisplay = true } } }
     var onClick: () -> Void = {}
     var onDrag: (NSPoint) -> Void = { _ in }
@@ -21,7 +22,6 @@ final class DogView: NSView {
                 context.translateBy(x: bounds.width, y: 0)
                 context.scaleBy(x: -1, y: 1)
             }
-            let dogSize = Configuration.dogSize
             context.draw(image, in: CGRect(x: (bounds.width - dogSize) / 2, y: 0, width: dogSize, height: dogSize))
             context.restoreGState()
         }
