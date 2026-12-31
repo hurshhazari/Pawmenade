@@ -15,6 +15,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
     private let timeLeftItem = NSMenuItem(title: "", action: nil, keyEquivalent: "")
     private let startFocusItem = NSMenuItem(title: "Start Focus", action: #selector(startFocus), keyEquivalent: "")
     private let stopItem = NSMenuItem(title: "Stop", action: #selector(stopTimer), keyEquivalent: "")
+    private let hideItem = NSMenuItem(title: "Hide \(Configuration.dogName) for 1 Hour", action: #selector(hideDog), keyEquivalent: "")
+    private let showItem = NSMenuItem(title: "Show \(Configuration.dogName) Now", action: #selector(showDog), keyEquivalent: "")
     private var timer: Timer?
     private var frames: [Pose: [CGImage]] = [:]
 
@@ -23,6 +25,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
     private var hiddenDock = HiddenDock()
     private lazy var pomodoro = PomodoroTimer(focusMinutes: Double(settings.focusMinutes), breakMinutes: Double(settings.breakMinutes))
     private var random = SystemRandomNumberGenerator()
+
+    private static let quietKey = "hiddenUntil"
+    private var quiet = QuietMode(endsAt: UserDefaults.standard.object(forKey: quietKey) as? Date)
+    private var isPanelShown = false
 
     private var dog: Dog!
     private var poseClock = 0.0
@@ -40,7 +46,6 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         setUpMenu()
         applySettings()
         store.onChange = { [weak self] in self?.applySettings() }
-        panel.orderFrontRegardless()
 
         startTimer(interval: Configuration.movingInterval)
     }
@@ -55,7 +60,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         panel.hasShadow = false
         panel.hidesOnDeactivate = false
         panel.level = .statusBar                                     // above the Dock and normal windows
-        panel.collectionBehavior = [.canJoinAllSpaces, .stationary]  // same dog on every desktop
+        // Same dog on every desktop, but not over full-screen apps.
+        panel.collectionBehavior = [.canJoinAllSpaces, .stationary, .fullScreenNone]
 
         view = DogView(frame: NSRect(origin: .zero, size: windowSize))
         view.onClick = { [weak self] in self?.pet() }
@@ -72,6 +78,11 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         menu.addItem(timeLeftItem)
         menu.addItem(startFocusItem)
         menu.addItem(stopItem)
+        menu.addItem(.separator())
+        hideItem.target = self
+        showItem.target = self
+        menu.addItem(hideItem)
+        menu.addItem(showItem)
         menu.addItem(.separator())
         let settingsItem = NSMenuItem(title: "Settings…", action: #selector(showSettings), keyEquivalent: ",")
         settingsItem.target = self
@@ -118,6 +129,34 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         settingsWindow?.orderFrontRegardless()   // in case macOS declines to activate the app
     }
 
+    // MARK: Quiet mode
+
+    @objc private func hideDog() {
+        quiet.start(at: Date())
+        quietModeChanged()
+    }
+
+    @objc private func showDog() {
+        quiet.stop()
+        quietModeChanged()
+    }
+
+    private func quietModeChanged() {
+        UserDefaults.standard.set(quiet.endsAt, forKey: Self.quietKey)
+        tick()
+    }
+
+    private func setPanelShown(_ shown: Bool) {
+        guard shown != isPanelShown else { return }
+        isPanelShown = shown
+        if shown {
+            panel.orderFrontRegardless()
+        } else {
+            view.speech = nil
+            panel.orderOut(nil)
+        }
+    }
+
     // MARK: Focus timer
 
     func menuNeedsUpdate(_ menu: NSMenu) {
@@ -126,6 +165,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         timeLeftItem.isHidden = !isRunning
         stopItem.isHidden = !isRunning
         startFocusItem.isHidden = isRunning
+
+        let isQuiet = quiet.isActive(at: Date())
+        hideItem.isHidden = isQuiet
+        showItem.isHidden = !isQuiet
     }
 
     private var timeLeft: String { "\(pomodoro.minutesLeft(at: Date())) min left" }
@@ -198,8 +241,15 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         let elapsed = min(now.timeIntervalSince(lastTick), 0.5)
         lastTick = now
         poseClock += elapsed
+        let phaseChanged = pomodoro.update(now: now)
+        if quiet.isActive(at: now) {
+            setPanelShown(false)
+            startTimer(interval: Configuration.hiddenInterval)
+            return
+        }
+
         updateDock(elapsed: elapsed, now: now)
-        if pomodoro.update(now: now) {
+        if phaseChanged {
             say(pomodoro.phase == .onBreak ? "Break time!" : "Break's over!", for: 10)
             if !settings.isMuted { NSSound(named: Configuration.timerSound)?.play() }
         }
@@ -222,6 +272,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         let origin = NSPoint(x: (dog.x - windowSize.width / 2).rounded(),
                              y: (ground.y + Configuration.dockOffset + dog.height).rounded())
         if panel.frame.origin != origin { panel.setFrameOrigin(origin) }
+        setPanelShown(true)
 
         let isMoving = dog.isMoving || hiddenDock.isSliding
         startTimer(interval: isMoving ? Configuration.movingInterval : Configuration.restingInterval)

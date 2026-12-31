@@ -14,8 +14,9 @@ DogPet is at an early stage. It is written in Swift and AppKit, with no third-pa
 - Hops and shows a speech bubble when you click her.
 - Can be picked up and dropped with the mouse.
 - Greets you at different times of day.
+- Stays out of full-screen apps, and hides for an hour when you ask. Focus sessions keep running while she's hidden.
 
-To start or stop a focus session, open Settings or quit, click Misty's face in the menu bar or right-click her on the Dock.
+To start or stop a focus session, hide her, open Settings or quit, click Misty's face in the menu bar or right-click her on the Dock.
 
 ## Settings
 
