@@ -69,7 +69,12 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         menu.addItem(NSMenuItem(title: "Quit \(Configuration.dogName)", action: #selector(NSApplication.terminate(_:)), keyEquivalent: "q"))
         view.menu = menu
         statusItem = NSStatusBar.system.statusItem(withLength: NSStatusItem.variableLength)
-        statusItem.button?.title = "🐕"
+        if let icon = loadMenuBarIcon() {
+            statusItem.button?.image = icon
+        } else {
+            statusItem.button?.title = "🐕"
+        }
+        statusItem.button?.setAccessibilityLabel(Configuration.dogName)
         statusItem.menu = menu
     }
 

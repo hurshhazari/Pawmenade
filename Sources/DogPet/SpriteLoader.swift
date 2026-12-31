@@ -17,3 +17,17 @@ func loadFrames(_ pose: Pose) -> [CGImage] {
     }
     return placeholderFrames(pose)
 }
+
+/// Combines icon.png and icon@2x.png, so that macOS picks the sharp one for each display.
+func loadMenuBarIcon() -> NSImage? {
+    let size = NSSize(width: 18, height: 18)
+    let icon = NSImage(size: size)
+    for name in ["icon", "icon@2x"] {
+        guard let url = Bundle.main.resourceURL?.appendingPathComponent("sprites/\(name).png"),
+              let image = NSImageRep(contentsOf: url) else { return nil }
+        image.size = size
+        icon.addRepresentation(image)
+    }
+    icon.isTemplate = false   // keep the colours
+    return icon
+}

@@ -1,9 +1,9 @@
 #!/usr/bin/env python3
-"""Draws Misty and writes the sprite sheets that DogPet uses.
+"""Draws Misty and writes the sprite sheets and menu bar icon that DogPet uses.
 
     python3 Scripts/draw_misty.py
 
-This overwrites walk.png, sit.png and sleep.png in Resources/sprites, so change
+This overwrites the PNG files in Resources/sprites, so change
 Misty here rather than in the PNG files. Only the standard library is needed.
 
 To change a colour, edit PALETTE. To change a shape, edit the text drawings
@@ -434,18 +434,50 @@ OWWWWOTTTWWWWW................................O
 """)
 
 
+# ---------------------------------------------------------------- Menu bar icon
+# The Retina icon is the head above, with gaps in its outline filled. The small
+# one is drawn separately, because shrinking the head would blur it.
+
+ICON_EDGES = [Layer(15, 11, "O"), Layer(25, 25, "O")]
+
+ICON_SMALL = Layer(0, 1, """
+.......OOOOO......
+....OOOLLWWOO.....
+...OTTOLLWWWTO....
+..OTTTOLLLWWTTO...
+..OTTTOBBBWWBBO...
+.OTTTTOKKBWWKKBO..
+.OTTTTOKKBWWKKBO..
+.OTTTTOBBWWWWBBO..
+.OEEEEOWWKKKWWWO..
+.OEEEEOWWKKKWWWWO.
+.OEEEEOWSWKWWSWWO.
+.OEEEEOWWEWEWWWWO.
+..OEEOOWWWWWWWWO..
+...OO..OWSWWSWO...
+........OOOOOO....
+""")
+
+
 # ---------------------------------------------------------------- Frames
 
-def frame(*body, head_y, eyes=EYES_OPEN, ear=EAR_DOWN):
-    """Stacks the layers, back to front, into a grid of palette letters."""
-    head = [layer._replace(y=layer.y + head_y) for layer in (HEAD, eyes, ear)]
-    grid = [["."] * FRAME_SIZE for _ in range(FRAME_SIZE)]
-    for layer in [*body, *head]:
+def move(layers, x=0, y=0):
+    return [layer._replace(x=layer.x + x, y=layer.y + y) for layer in layers]
+
+
+def stack(layers, size):
+    """Stacks the layers, back to front, into a square grid of palette letters."""
+    grid = [["."] * size for _ in range(size)]
+    for layer in layers:
         for y, row in enumerate(layer.art.split(), start=layer.y):
             for x, letter in enumerate(row, start=layer.x):
                 if letter != ".":
                     grid[y][x] = letter
     return grid
+
+
+def frame(*body, head_y, eyes=EYES_OPEN, ear=EAR_DOWN):
+    return stack([*body, *move([HEAD, eyes, ear], y=head_y)], FRAME_SIZE)
 
 
 SHEETS = {
@@ -465,24 +497,27 @@ SHEETS = {
         frame(SLEEP_BODY_1, head_y=19, eyes=EYES_SHUT),
         frame(SLEEP_BODY_2, head_y=19, eyes=EYES_SHUT),
     ],
+    "icon": [stack([ICON_SMALL], 18)],
+    "icon@2x": [stack(move([*ICON_EDGES, HEAD, EYES_OPEN, EAR_DOWN], x=-13, y=3), 36)],
 }
 
 
 # ---------------------------------------------------------------- PNG output
 
 def png(frames):
-    """Encodes frames, side by side, as a transparent PNG."""
+    """Encodes square frames, side by side, as a transparent PNG."""
+    size = len(frames[0])
     colours = {letter: bytes.fromhex(value[1:]) + b"\xff" for letter, value in PALETTE.items()}
     colours["."] = bytes(4)
     pixels = b"".join(
         b"\0" + b"".join(colours[letter] for grid in frames for letter in grid[y])
-        for y in range(FRAME_SIZE)
+        for y in range(size)
     )
 
     def chunk(kind, data):
         return struct.pack(">I", len(data)) + kind + data + struct.pack(">I", zlib.crc32(kind + data))
 
-    header = struct.pack(">IIBBBBB", FRAME_SIZE * len(frames), FRAME_SIZE, 8, 6, 0, 0, 0)
+    header = struct.pack(">IIBBBBB", size * len(frames), size, 8, 6, 0, 0, 0)
     return (b"\x89PNG\r\n\x1a\n" + chunk(b"IHDR", header)
             + chunk(b"IDAT", zlib.compress(pixels, 9)) + chunk(b"IEND", b""))
 

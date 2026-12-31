@@ -15,7 +15,7 @@ DogPet is at an early stage. It is written in Swift and AppKit, with no third-pa
 - Can be picked up and dropped with the mouse.
 - Greets you at different times of day.
 
-To start or stop a focus session, or to quit, use the 🐕 icon in the menu bar or right-click Misty.
+To start or stop a focus session, or to quit, click Misty's face in the menu bar or right-click her on the Dock.
 
 ## Build and run
 
@@ -59,7 +59,7 @@ macOS doesn't tell apps how wide the Dock is, so DogPet estimates it. If Misty s
 
 ## Changing Misty's look
 
-Misty is drawn by `Scripts/draw_misty.py`, which writes the three PNG files the app uses. You only need it to change how she looks: the finished PNG files are included, and the app never runs Python.
+Misty is drawn by `Scripts/draw_misty.py`, which writes the PNG files the app uses. You only need it to change how she looks: the finished PNG files are included, and the app never runs Python.
 
 1. Edit `Scripts/draw_misty.py`.
 2. Redraw the sprites and rebuild the app:
@@ -72,7 +72,7 @@ Misty is drawn by `Scripts/draw_misty.py`, which writes the three PNG files the 
 The script needs Python 3 and no extra packages.
 
 - **To change a colour**, edit `PALETTE`. For example, `V` is the collar and `G` is the bell. The change applies to every frame.
-- **To change a shape**, edit the text drawings, where each letter is one pixel. The head, eyes and ears are shared between frames, so most changes to her face are made once.
+- **To change a shape**, edit the text drawings, where each letter is one pixel. The head, eyes and ears are shared between frames, so most changes to her face are made once. The small menu bar icon, `ICON_SMALL`, is drawn separately.
 - **To change or add frames**, edit `SHEETS`. The app counts the frames by itself.
 
 Make changes in the script, not in the PNG files, because running it overwrites them.
@@ -86,13 +86,17 @@ You can also replace the files in `Resources/sprites/` with your own art:
 | `walk.png` | 4 | 192 × 48 px | Walking |
 | `sit.png` | 4 | 192 × 48 px | Sitting, wagging and blinking |
 | `sleep.png` | 2 | 96 × 48 px | Sleeping |
+| `icon.png` | 1 | 18 × 18 px | Face in the menu bar |
+| `icon@2x.png` | 1 | 36 × 36 px | The same face, for Retina displays |
+
+For the walk, sit and sleep files:
 
 - Put the frames side by side in one row. Each frame must be a square as tall as the image.
 - Draw the dog facing right. The app flips it when it walks left.
 - Use a transparent background, with the paws on the bottom row of pixels.
 - Keep frames at 48 × 48 px. They are shown at 96 points, so other sizes may look uneven.
 
-If a file is missing, the app uses a simple built-in dog for that pose.
+If a file is missing, the app uses a simple built-in dog for that pose, or 🐕 for the menu bar icon.
 
 ## Contributing
 
