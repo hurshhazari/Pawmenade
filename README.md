@@ -22,7 +22,8 @@ Pawmenade is at an early stage. It is written in Swift and AppKit, with no third
 - Falls asleep when you haven't touched the Mac for one to three minutes, depending on the pet.
 - Shares the Dock with up to two others. Pets walk past each other, but find their own spots to rest.
 - Hops and shows a speech bubble when you click. The cats sometimes just answer "...".
-- Can be picked up and dropped with the mouse, including onto another screen. There, your pet walks along the bottom edge. If you disconnect that screen, your pet returns to the Dock.
+- Visits your other screens. Where two screens meet side by side, your pet sometimes walks across, jumping up or dropping down if one sits lower. On a screen without the Dock, pets walk along the bottom edge. If you disconnect a screen, its pets return to the Dock.
+- Can be picked up and dropped with the mouse, including onto another screen.
 - Greets you at different times of day.
 - Stays out of full-screen apps, and hides for an hour when you ask. Focus sessions keep running while your pet is hidden.
 
@@ -34,6 +35,7 @@ To change pets, start or stop a focus session, hide your pet, open Settings or q
 
 - **Pets.** Tick one to three pets to show them now. Click **Make Default** to have the same ones appear each time Pawmenade opens.
 - **Size and walking speed.** Each pet has its own pace, and this makes all of them slower or faster.
+- **Walk between screens.** Turn this off to keep each pet on its current screen. You can still drag pets across. With the Dock on the left or right, pets don't cross by themselves.
 - **Focus and break times.** The defaults are 25 and 5 minutes.
 - **Mute sounds.** A short sound plays when a focus session or break ends, unless you mute it.
 - **Dock width.** macOS doesn't tell apps how wide the Dock is, so Pawmenade estimates it. Adjust this if your pet stops short of the Dock's ends or walks past them.

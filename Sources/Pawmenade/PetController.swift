@@ -66,10 +66,12 @@ final class PetController {
         }
     }
 
-    func update(elapsed: Double, now: Date, walkways: [Walkway], others: [Pet], mode: Pet.Mode, idleSeconds: Double) {
-        guard let walkway = pet.walkway(in: walkways) else { return }
+    func update(elapsed: Double, now: Date, walkways: [Walkway], others: [Pet], canRoam: Bool,
+                mode: Pet.Mode, idleSeconds: Double) {
         let oldPose = pet.pose
-        pet.update(elapsed: elapsed, walkways: walkways, others: others, mode: mode, idleSeconds: idleSeconds, using: &random)
+        pet.update(elapsed: elapsed, walkways: walkways, others: others, canRoam: canRoam,
+                   mode: mode, idleSeconds: idleSeconds, using: &random)
+        guard let ground = pet.ground(in: walkways) else { return }
         poseClock = pet.pose == oldPose ? poseClock + elapsed : 0
 
         let strip = frames[pet.pose] ?? []
@@ -79,7 +81,7 @@ final class PetController {
         if view.speech != nil && now > speechEnds { view.speech = nil }
 
         let origin = NSPoint(x: (pet.x - panel.frame.width / 2).rounded(),
-                             y: (walkway.y + Configuration.dockOffset + pet.height).rounded())
+                             y: (ground + Configuration.dockOffset + pet.height).rounded())
         if panel.frame.origin != origin { panel.setFrameOrigin(origin) }
         setShown(true)
     }

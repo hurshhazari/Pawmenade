@@ -8,6 +8,10 @@ public struct Pet {
     private static let gravity: CGFloat = 900
     private static let hopSpeed: CGFloat = 260
     private static let breakRest = 1.0...3.0
+    /// How often a stroll leads to the next screen.
+    private static let crossingChance = 0.25
+    /// How far above a ledge the pet jumps.
+    private static let jumpClearance: CGFloat = 12
 
     public var size: CGFloat
     public var profile: PetProfile
@@ -21,8 +25,10 @@ public struct Pet {
     public private(set) var pose = Pose.sit
     public private(set) var facingLeft = false
     public private(set) var isHeld = false
-    /// The screen the user dropped the pet on, or nil while it stays with the Dock.
+    /// The screen the pet lives on, or nil while it is on the Dock's.
     public private(set) var screen: UInt32?
+    /// The screen the pet is leaving, while it walks to `screen`.
+    private var leaving: UInt32?
     private var fallSpeed: CGFloat = 0
     private var destination: CGFloat?
     private var restSeconds: ClosedRange<Double>
@@ -42,25 +48,34 @@ public struct Pet {
     }
 
     /// Moves the pet forward in time by `elapsed` seconds. `walkways` has one for each
-    /// screen, the Dock's first. The pet keeps clear of `others` on its screen when it stops.
+    /// screen, the Dock's first. The pet keeps clear of `others` on its screen when it stops, and
+    /// sometimes walks to a screen beside it if `canRoam`.
     public mutating func update<Random: RandomNumberGenerator>(
-        elapsed: Double, walkways: [Walkway], others: [Pet] = [], mode: Mode, idleSeconds: Double, using random: inout Random
+        elapsed: Double, walkways: [Walkway], others: [Pet] = [], canRoam: Bool = false, mode: Mode, idleSeconds: Double, using random: inout Random
     ) {
         fall(elapsed: elapsed)
+        restSeconds = mode == .onBreak ? Self.breakRest : profile.restSeconds
+        if leaving != nil {
+            cross(elapsed: elapsed, walkways: walkways, mode: mode, using: &random)
+            return
+        }
         guard isOnGround, let walkway = walkway(in: walkways) else { return }
         settle(on: walkway, in: walkways)   // back to the Dock if the pet's screen was disconnected
         let span = walkway.span
-        let others = others.filter { !$0.isHeld && $0.screen == screen }.map(\.restPoint)
+        let neighbours = canRoam ? walkways.filter(walkway.touches) : []
+        func restPoints(on walkway: Walkway) -> [CGFloat] {
+            others.filter { !$0.isHeld && $0.walkway(in: walkways) == walkway }.map(\.restPoint)
+        }
+        let others = restPoints(on: walkway)
 
-        restSeconds = mode == .onBreak ? Self.breakRest : profile.restSeconds
         restRemaining = min(restRemaining, restSeconds.upperBound)
-        returnToSpan(span)
         let clearSpot = clearSpot(near: x, in: span, others: others)
         if destination == nil {
             if clearSpot != x { destination = clearSpot }   // move over
         } else if mode == .focus && clearSpot == x {
             destination = nil   // cut a stroll short
         }
+        returnToSpan(span)
         if let destination {
             walk(to: destination, elapsed: elapsed, using: &random)
         } else if mode == .focus || (mode == .free && idleSeconds > profile.napAfterSeconds) {
@@ -68,7 +83,15 @@ public struct Pet {
         } else {
             pose = .sit
             restRemaining -= elapsed
-            if restRemaining <= 0 { chooseDestination(in: span, others: others, using: &random) }
+            guard restRemaining <= 0 else { return }
+            if !neighbours.isEmpty, Double.random(in: 0..<1, using: &random) < Self.crossingChance {
+                let next = neighbours.randomElement(using: &random)!
+                leaving = walkway.screen
+                settle(on: next, in: walkways)
+                destination = spot(in: next.span, others: restPoints(on: next), using: &random)
+            } else {
+                chooseDestination(in: span, others: others, using: &random)
+            }
         }
     }
 
@@ -81,11 +104,19 @@ public struct Pet {
         walkways.first { $0.screen == screen } ?? walkways.first
     }
 
+    /// The height of the ground below the pet.
+    public func ground(in walkways: [Walkway]) -> CGFloat? {
+        guard let walkway = walkway(in: walkways) else { return nil }
+        guard let old = walkways.first(where: { $0.screen == leaving }) else { return walkway.y }
+        return ground(at: x, from: old, to: walkway)
+    }
+
     /// Moves the pet with the cursor, onto whichever screen the cursor is on.
     public mutating func carry(to point: CGPoint, walkways: [Walkway]) {
         guard let walkway = walkways.first(where: { $0.frame.contains(point) }) ?? walkway(in: walkways) else { return }
         settle(on: walkway, in: walkways)
         isHeld = true
+        leaving = nil
         fallSpeed = 0
         destination = nil
         pose = .sit
@@ -128,12 +159,71 @@ public struct Pet {
     private mutating func chooseDestination<Random: RandomNumberGenerator>(
         in span: ClosedRange<CGFloat>, others: [CGFloat], using random: inout Random
     ) {
-        let choice = clearSpot(near: clamp(.random(in: span, using: &random), to: span), in: span, others: others)
+        let choice = spot(in: span, others: others, using: &random)
         if abs(choice - x) >= size / 2 {
             destination = choice
         } else {
             restRemaining = .random(in: restSeconds, using: &random)   // too close to bother
         }
+    }
+
+    /// A random place to rest, clear of the other pets.
+    private func spot<Random: RandomNumberGenerator>(
+        in span: ClosedRange<CGFloat>, others: [CGFloat], using random: inout Random
+    ) -> CGFloat {
+        clearSpot(near: clamp(.random(in: span, using: &random), to: span), in: span, others: others)
+    }
+
+    /// Walks towards another screen, dropping to lower ground and jumping to higher ground on the way.
+    /// The normal rules take over when the pet reaches ground it can rest on.
+    private mutating func cross<Random: RandomNumberGenerator>(
+        elapsed: Double, walkways: [Walkway], mode: Mode, using random: inout Random
+    ) {
+        guard let old = walkways.first(where: { $0.screen == leaving }), let new = walkway(in: walkways),
+              old.touches(new), let destination else {
+            leaving = nil   // a screen was disconnected or moved
+            self.destination = nil
+            return
+        }
+        if mode == .focus && isOnGround && clamp(x, to: old.span) == x {
+            leaving = nil   // hasn't left yet, so nap here
+            self.destination = nil
+            settle(on: old, in: walkways)
+            return
+        }
+
+        let ground = ground(at: x, from: old, to: new)
+        if isOnGround && fallSpeed == 0 { jumpIfNeeded(towards: destination, ground: ground, from: old, to: new) }
+        var next = self
+        next.walk(to: destination, elapsed: elapsed, using: &random)
+        let rise = self.ground(at: next.x, from: old, to: new) - ground
+        if rise > height + 1 {
+            pose = .walk   // still below a ledge, so wait for the jump to clear it
+            facingLeft = next.facingLeft
+            return
+        }
+        self = next
+        height = max(0, height - rise)
+        if self.destination == nil || clamp(x, to: new.span) == x { leaving = nil }
+    }
+
+    /// Jumps just early enough to be at the top of the jump when the pet reaches a ledge.
+    private mutating func jumpIfNeeded(towards destination: CGFloat, ground: CGFloat, from old: Walkway, to new: Walkway) {
+        let speed = profile.walkSpeed * speedMultiplier
+        let direction: CGFloat = destination < x ? -1 : 1
+        for distance in stride(from: 0, through: speed * 2, by: 2) {
+            let rise = self.ground(at: x + direction * distance, from: old, to: new) - ground
+            guard rise > 1 else { continue }
+            let jumpSpeed = (2 * Self.gravity * (rise + Self.jumpClearance)).squareRoot()
+            if distance <= speed * jumpSpeed / Self.gravity { fallSpeed = jumpSpeed }
+            return
+        }
+    }
+
+    /// The highest ground under the pet's whole width, so that it never sinks into a ledge.
+    private func ground(at x: CGFloat, from old: Walkway, to new: Walkway) -> CGFloat {
+        let body = (x - size / 2)...(x + size / 2)
+        return [old, new].compactMap { $0.ground(under: body) }.max() ?? new.y
     }
 
     /// The closest place to `point` that doesn't overlap another pet, or `point` itself if it is already clear.

@@ -268,7 +268,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         for (index, controller) in controllers.enumerated() {
             let others = controllers.filter { $0 !== controller }.map(\.pet)
             controller.update(elapsed: elapsed, now: now, walkways: walkways(for: index), others: others,
-                              mode: petMode, idleSeconds: idleSeconds)
+                              canRoam: settings.walksBetweenScreens && dock.side == .bottom, mode: petMode, idleSeconds: idleSeconds)
         }
         greetIfNeeded()
 

@@ -32,6 +32,8 @@ struct SettingsView: View {
                 Text("Normal").tag(AppSettings.Speed.normal)
                 Text("Fast").tag(AppSettings.Speed.fast)
             }
+            Toggle("Walk between screens", isOn: $store.settings.walksBetweenScreens)
+            note("Works where your screens meet side by side. You can always drag a pet to another screen.")
 
             Divider().padding(.vertical, 6)
 

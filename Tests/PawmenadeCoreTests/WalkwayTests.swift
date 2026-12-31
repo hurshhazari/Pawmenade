@@ -87,4 +87,82 @@ final class WalkwayTests: XCTestCase {
         pet.carry(to: .zero, walkways: [])
         XCTAssertEqual(pet.x, 750)
     }
+
+    // MARK: Walking between screens
+
+    /// Steps a roaming pet and returns its height above the bottom of the laptop screen.
+    private func roam(on walkways: [Walkway], canRoam: Bool = true, mode: Pet.Mode = .onBreak) -> CGFloat {
+        pet.update(elapsed: 1.0 / 30, walkways: walkways, canRoam: canRoam, mode: mode, idleSeconds: 0, using: &random)
+        return pet.ground(in: walkways)! + pet.height
+    }
+
+    func testVisitsBothScreensAndRestsOnlyWherePetsMay() {
+        var visits: [UInt32?: Int] = [:]
+        var previous = pet.screen
+        for _ in 0..<(30 * 3600) {
+            _ = roam(on: [laptop, monitor])
+            if pet.screen != previous { visits[pet.screen, default: 0] += 1; previous = pet.screen }
+            if pet.pose != .walk && pet.isOnGround {
+                XCTAssertTrue((-1872 ... -48).contains(pet.x) || (448...1052).contains(pet.x), "rested at \(pet.x)")
+            }
+        }
+        XCTAssertGreaterThan(visits[2, default: 0], 5)
+        XCTAssertGreaterThan(visits[nil, default: 0], 5)
+    }
+
+    func testDropsAndJumpsSmoothlyInsteadOfTeleporting() {
+        for profile in PetProfile.all {
+            for multiplier in [0.6, 1, 1.6] as [CGFloat] {
+                pet = Pet(x: 750, size: 96, profile: profile)
+                pet.speedMultiplier = multiplier
+                var y = roam(on: [laptop, monitor]), x = pet.x
+                for _ in 0..<(30 * 300) {
+                    let newY = roam(on: [laptop, monitor])
+                    XCTAssertLessThan(abs(newY - y), 25, "\(profile.name) jumped from \(y) to \(newY) at \(pet.x)")
+                    XCTAssertLessThan(abs(pet.x - x), 7)
+                    // Never inside the laptop's ledge or the Dock.
+                    if pet.x > -47 { XCTAssertGreaterThanOrEqual(newY, 0) }
+                    if (353...1147).contains(pet.x) { XCTAssertGreaterThanOrEqual(newY, 70) }
+                    (x, y) = (pet.x, newY)
+                }
+            }
+        }
+    }
+
+    func testFocusDuringACrossingEndsInANapWherePetsMayRest() {
+        for _ in 0..<100 {
+            pet = Pet(x: 750, size: 96, profile: .misty)
+            for _ in 0..<Int.random(in: 1...9000, using: &random) { _ = roam(on: [laptop, monitor]) }
+            for _ in 0..<(30 * 40) { _ = roam(on: [laptop, monitor], mode: .focus) }
+            XCTAssertEqual(pet.pose, .sleep)
+            XCTAssertTrue(pet.isOnGround)
+            XCTAssertTrue((-1872 ... -48).contains(pet.x) || (448...1052).contains(pet.x), "slept at \(pet.x)")
+        }
+    }
+
+    func testStaysOnItsScreenWhenRoamingIsOffOrScreensDoNotTouch() {
+        let apart = Walkway(screen: 2, bottomOf: monitor.frame.offsetBy(dx: -300, dy: 0))
+        let above = Walkway(screen: 3, bottomOf: CGRect(x: 0, y: 982, width: 1512, height: 982))
+        let corner = Walkway(screen: 4, bottomOf: CGRect(x: 1512, y: 982, width: 1512, height: 982))
+        for _ in 0..<(30 * 1800) {
+            _ = roam(on: [laptop, monitor], canRoam: false)
+            XCTAssertNil(pet.screen)
+        }
+        for _ in 0..<(30 * 1800) {
+            _ = roam(on: [laptop, apart, above, corner])
+            XCTAssertNil(pet.screen)
+        }
+    }
+
+    func testReturnsToTheDockIfAScreenDisconnectsDuringACrossing() {
+        for _ in 0..<50 {
+            pet = Pet(x: 750, size: 96, profile: PetProfile.all[2])
+            while pet.screen == nil { _ = roam(on: [laptop, monitor]) }
+            for _ in 0..<Int.random(in: 0...600, using: &random) { _ = roam(on: [laptop, monitor]) }
+            for _ in 0..<(30 * 10) { _ = roam(on: [laptop], mode: .focus) }
+            XCTAssertNil(pet.screen)
+            XCTAssertEqual(pet.pose, .sleep)
+            XCTAssertTrue((448...1052).contains(pet.x), "slept at \(pet.x)")
+        }
+    }
 }

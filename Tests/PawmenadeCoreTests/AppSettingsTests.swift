@@ -21,6 +21,7 @@ final class AppSettingsTests: XCTestCase {
         settings.defaultPets = PetProfile.pairs[2]
         settings.size = .large
         settings.speed = .slow
+        settings.walksBetweenScreens = false
         settings.isMuted = true
         settings.focusMinutes = 50
         settings.breakMinutes = 10
@@ -33,6 +34,7 @@ final class AppSettingsTests: XCTestCase {
         defaults.set(["rex"], forKey: "defaultPets")
         defaults.set(77, forKey: "size")
         defaults.set("warp", forKey: "speed")
+        defaults.set("maybe", forKey: "walksBetweenScreens")
         defaults.set("maybe", forKey: "isMuted")
         defaults.set(0, forKey: "focusMinutes")
         defaults.set("ten", forKey: "breakMinutes")

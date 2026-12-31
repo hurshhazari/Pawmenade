@@ -61,6 +61,13 @@ final class PetTests: XCTestCase {
         XCTAssertEqual(pet.x, 802)
     }
 
+    func testWalksBackOntoAShorterDockEvenDuringFocus() {
+        pet = Pet(x: 852, size: 96, profile: .misty)
+        run(seconds: 3, span: 350...850, mode: .focus)
+        XCTAssertEqual(pet.x, 802)
+        XCTAssertEqual(pet.pose, .sleep)
+    }
+
     func testMovesFullyOntoTheDockWhenItGrows() {
         pet = Pet(x: 852, size: 96, profile: .misty)
         pet.size = 144

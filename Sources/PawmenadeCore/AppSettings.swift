@@ -26,6 +26,8 @@ public struct AppSettings: Equatable {
     public var defaultPets = [PetProfile.misty]
     public var size = Size.medium
     public var speed = Speed.normal
+    /// Whether pets walk to other screens by themselves.
+    public var walksBetweenScreens = true
     public var isMuted = false
     public var focusMinutes = 25
     public var breakMinutes = 5
@@ -41,6 +43,7 @@ public struct AppSettings: Equatable {
         defaultPets = PetProfile.selection(from: defaults.stringArray(forKey: "defaultPets") ?? [])
         size = (defaults.object(forKey: "size") as? Int).flatMap(Size.init) ?? size
         speed = defaults.string(forKey: "speed").flatMap(Speed.init) ?? speed
+        walksBetweenScreens = defaults.object(forKey: "walksBetweenScreens") as? Bool ?? walksBetweenScreens
         isMuted = defaults.object(forKey: "isMuted") as? Bool ?? isMuted
         focusMinutes = number("focusMinutes", in: Self.focusRange) ?? focusMinutes
         breakMinutes = number("breakMinutes", in: Self.breakRange) ?? breakMinutes
@@ -51,6 +54,7 @@ public struct AppSettings: Equatable {
         defaults.set(defaultPets.map(\.id), forKey: "defaultPets")
         defaults.set(size.rawValue, forKey: "size")
         defaults.set(speed.rawValue, forKey: "speed")
+        defaults.set(walksBetweenScreens, forKey: "walksBetweenScreens")
         defaults.set(isMuted, forKey: "isMuted")
         defaults.set(focusMinutes, forKey: "focusMinutes")
         defaults.set(breakMinutes, forKey: "breakMinutes")
