@@ -2,12 +2,6 @@ import AppKit
 import PawmenadeCore
 import SwiftUI
 
-/// Where pets can stand: the height of the ground and its left and right ends.
-struct Ground {
-    let y: CGFloat
-    let span: ClosedRange<CGFloat>
-}
-
 /// Runs the app: owns the pets, the menu, the focus timer and the animation timer.
 final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
     private let store = SettingsStore()
@@ -113,13 +107,13 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
 
     private func makeController(for profile: PetProfile, index: Int) -> PetController {
         let offset = (CGFloat(index) - CGFloat(store.pets.count - 1) / 2) * petSize
-        let controller = PetController(profile: profile, x: (ground(for: index)?.span.middle ?? 400) + offset,
+        let controller = PetController(profile: profile, x: (walkways(for: index).first?.span.middle ?? 400) + offset,
                                        size: petSize, menu: menu)
         controller.onStartMoving = { [weak self] in self?.startTimer(interval: Configuration.movingInterval) }
         controller.onClick = { [weak self, weak controller] in controller.map { self?.clicked($0) } }
-        controller.ground = { [weak self, weak controller] in
-            guard let self, let index = self.controllers.firstIndex(where: { $0 === controller }) else { return nil }
-            return self.ground(for: index)
+        controller.walkways = { [weak self, weak controller] in
+            guard let self, let index = self.controllers.firstIndex(where: { $0 === controller }) else { return [] }
+            return self.walkways(for: index)
         }
         return controller
     }
@@ -213,16 +207,20 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         } ?? NSScreen.screens.first
     }
 
-    /// Where a pet can stand: the top of the Dock, or beside a Dock on the side, one place for each pet.
-    private func ground(for index: Int) -> Ground? {
-        guard let screen = dockScreen() else { return nil }
-        let area = screen.visibleFrame
+    /// Where a pet can stand on each screen, the Dock's first: the top of the Dock, or beside a Dock on
+    /// the side, one place for each pet. Other screens have no Dock, so pets use the bottom edge.
+    private func walkways(for index: Int) -> [Walkway] {
+        guard let dockScreen = dockScreen() else { return [] }
+        let area = dockScreen.visibleFrame
         let inset = CGFloat(index) * petSize
+        let span: ClosedRange<CGFloat>
         switch dock.side {
-        case .bottom: return Ground(y: area.minY + hiddenDock.lift, span: dock.estimate.span(on: screen.frame))
-        case .left:   return Ground(y: area.minY, span: (area.minX + inset)...(area.minX + inset + petSize))
-        case .right:  return Ground(y: area.minY, span: (area.maxX - inset - petSize)...(area.maxX - inset))
+        case .bottom: span = dock.estimate.span(on: dockScreen.frame)
+        case .left:   span = (area.minX + inset)...(area.minX + inset + petSize)
+        case .right:  span = (area.maxX - inset - petSize)...(area.maxX - inset)
         }
+        let home = Walkway(screen: dockScreen.number, frame: dockScreen.frame, span: span, y: area.minY + hiddenDock.lift)
+        return [home] + NSScreen.screens.filter { $0 != dockScreen }.map { Walkway(screen: $0.number, bottomOf: $0.frame) }
     }
 
     private func readDock(at now: Date) {
@@ -268,9 +266,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         let anyInput = CGEventType(rawValue: ~0)!
         let idleSeconds = CGEventSource.secondsSinceLastEventType(.combinedSessionState, eventType: anyInput)
         for (index, controller) in controllers.enumerated() {
-            guard let ground = ground(for: index) else { return }
-            let others = controllers.filter { $0 !== controller && !$0.pet.isHeld }.map(\.pet.restPoint)
-            controller.update(elapsed: elapsed, now: now, ground: ground, others: others, mode: petMode, idleSeconds: idleSeconds)
+            let others = controllers.filter { $0 !== controller }.map(\.pet)
+            controller.update(elapsed: elapsed, now: now, walkways: walkways(for: index), others: others,
+                              mode: petMode, idleSeconds: idleSeconds)
         }
         greetIfNeeded()
 
@@ -303,4 +301,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
 
 private extension ClosedRange where Bound == CGFloat {
     var middle: CGFloat { (lowerBound + upperBound) / 2 }
+}
+
+private extension NSScreen {
+    var number: CGDirectDisplayID {
+        (deviceDescription[NSDeviceDescriptionKey("NSScreenNumber")] as? NSNumber)?.uint32Value ?? 0
+    }
 }

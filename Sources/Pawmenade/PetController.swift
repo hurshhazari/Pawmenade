@@ -7,8 +7,8 @@ final class PetController {
     /// Called when a click or drag starts the pet moving.
     var onStartMoving: () -> Void = {}
     var onClick: () -> Void = {}
-    /// The ground under this pet, for dragging.
-    var ground: () -> Ground? = { nil }
+    /// Where this pet can stand, for dragging.
+    var walkways: () -> [Walkway] = { [] }
 
     private let panel: NSPanel
     private let view: PetView
@@ -66,9 +66,10 @@ final class PetController {
         }
     }
 
-    func update(elapsed: Double, now: Date, ground: Ground, others: [CGFloat], mode: Pet.Mode, idleSeconds: Double) {
+    func update(elapsed: Double, now: Date, walkways: [Walkway], others: [Pet], mode: Pet.Mode, idleSeconds: Double) {
+        guard let walkway = pet.walkway(in: walkways) else { return }
         let oldPose = pet.pose
-        pet.update(elapsed: elapsed, span: ground.span, others: others, mode: mode, idleSeconds: idleSeconds, using: &random)
+        pet.update(elapsed: elapsed, walkways: walkways, others: others, mode: mode, idleSeconds: idleSeconds, using: &random)
         poseClock = pet.pose == oldPose ? poseClock + elapsed : 0
 
         let strip = frames[pet.pose] ?? []
@@ -78,7 +79,7 @@ final class PetController {
         if view.speech != nil && now > speechEnds { view.speech = nil }
 
         let origin = NSPoint(x: (pet.x - panel.frame.width / 2).rounded(),
-                             y: (ground.y + Configuration.dockOffset + pet.height).rounded())
+                             y: (walkway.y + Configuration.dockOffset + pet.height).rounded())
         if panel.frame.origin != origin { panel.setFrameOrigin(origin) }
         setShown(true)
     }
@@ -102,8 +103,7 @@ final class PetController {
     }
 
     private func carry(to point: NSPoint) {
-        guard let ground = ground() else { return }
-        pet.carry(to: point, ground: ground.y, span: ground.span)
+        pet.carry(to: point, walkways: walkways())
         onStartMoving()
     }
 }

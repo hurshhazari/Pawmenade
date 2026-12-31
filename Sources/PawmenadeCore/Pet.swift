@@ -21,6 +21,8 @@ public struct Pet {
     public private(set) var pose = Pose.sit
     public private(set) var facingLeft = false
     public private(set) var isHeld = false
+    /// The screen the user dropped the pet on, or nil while it stays with the Dock.
+    public private(set) var screen: UInt32?
     private var fallSpeed: CGFloat = 0
     private var destination: CGFloat?
     private var restSeconds: ClosedRange<Double>
@@ -39,13 +41,16 @@ public struct Pet {
         restRemaining = profile.restSeconds.lowerBound
     }
 
-    /// Moves the pet forward in time by `elapsed` seconds. `span` is the ground it may use,
-    /// and `others` are the rest points of the other pets, which it keeps clear of when it stops.
+    /// Moves the pet forward in time by `elapsed` seconds. `walkways` has one for each
+    /// screen, the Dock's first. The pet keeps clear of `others` on its screen when it stops.
     public mutating func update<Random: RandomNumberGenerator>(
-        elapsed: Double, span: ClosedRange<CGFloat>, others: [CGFloat] = [], mode: Mode, idleSeconds: Double, using random: inout Random
+        elapsed: Double, walkways: [Walkway], others: [Pet] = [], mode: Mode, idleSeconds: Double, using random: inout Random
     ) {
         fall(elapsed: elapsed)
-        guard isOnGround else { return }
+        guard isOnGround, let walkway = walkway(in: walkways) else { return }
+        settle(on: walkway, in: walkways)   // back to the Dock if the pet's screen was disconnected
+        let span = walkway.span
+        let others = others.filter { !$0.isHeld && $0.screen == screen }.map(\.restPoint)
 
         restSeconds = mode == .onBreak ? Self.breakRest : profile.restSeconds
         restRemaining = min(restRemaining, restSeconds.upperBound)
@@ -71,17 +76,29 @@ public struct Pet {
         if height == 0 { fallSpeed = Self.hopSpeed }
     }
 
-    public mutating func carry(to point: CGPoint, ground: CGFloat, span: ClosedRange<CGFloat>) {
+    /// The ground the pet is on: its own screen's, or the Dock's.
+    public func walkway(in walkways: [Walkway]) -> Walkway? {
+        walkways.first { $0.screen == screen } ?? walkways.first
+    }
+
+    /// Moves the pet with the cursor, onto whichever screen the cursor is on.
+    public mutating func carry(to point: CGPoint, walkways: [Walkway]) {
+        guard let walkway = walkways.first(where: { $0.frame.contains(point) }) ?? walkway(in: walkways) else { return }
+        settle(on: walkway, in: walkways)
         isHeld = true
         fallSpeed = 0
         destination = nil
         pose = .sit
-        x = clamp(point.x, to: span)
-        height = max(0, point.y - ground - size / 2)
+        x = clamp(point.x, to: walkway.span)
+        height = max(0, point.y - walkway.y - size / 2)
     }
 
     public mutating func drop() {
         isHeld = false
+    }
+
+    private mutating func settle(on walkway: Walkway, in walkways: [Walkway]) {
+        screen = walkway == walkways.first ? nil : walkway.screen
     }
 
     private mutating func fall(elapsed: Double) {

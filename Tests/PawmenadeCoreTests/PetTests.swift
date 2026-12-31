@@ -18,8 +18,12 @@ final class PetTests: XCTestCase {
     private var pet = Pet(x: 600, size: 96, profile: .misty)
     private var random = SeededRandom()
 
+    private func dock(_ span: ClosedRange<CGFloat>) -> Walkway {
+        Walkway(screen: 1, frame: CGRect(x: -2_000, y: 0, width: 12_000, height: 1_000), span: span, y: 50)
+    }
+
     private func step(span: ClosedRange<CGFloat>? = nil, mode: Pet.Mode = .free, idleSeconds: Double = 0) {
-        pet.update(elapsed: 1.0 / 30, span: span ?? self.span, mode: mode, idleSeconds: idleSeconds, using: &random)
+        pet.update(elapsed: 1.0 / 30, walkways: [dock(span ?? self.span)], mode: mode, idleSeconds: idleSeconds, using: &random)
     }
 
     private func run(seconds: Double, span: ClosedRange<CGFloat>? = nil, mode: Pet.Mode = .free, idleSeconds: Double = 0) {
@@ -94,7 +98,7 @@ final class PetTests: XCTestCase {
     }
 
     func testDroppedDogGoesBackToSleepDuringFocus() {
-        pet.carry(to: CGPoint(x: 500, y: 400), ground: 50, span: span)
+        pet.carry(to: CGPoint(x: 500, y: 400), walkways: [dock(span)])
         pet.drop()
         run(seconds: 2, mode: .focus)
         XCTAssertEqual(pet.pose, .sleep)
@@ -121,7 +125,7 @@ final class PetTests: XCTestCase {
     }
 
     func testCarriedDogStaysOnTheDockAndFallsWhenDropped() {
-        pet.carry(to: CGPoint(x: -300, y: 400), ground: 50, span: span)
+        pet.carry(to: CGPoint(x: -300, y: 400), walkways: [dock(span)])
         run(seconds: 1)
         XCTAssertEqual(pet.x, 348)
         XCTAssertEqual(pet.height, 302)
@@ -138,10 +142,10 @@ final class PetTests: XCTestCase {
             var pet = Pet(x: 5_000, size: 96, profile: profile)
             pet.speedMultiplier = 1.6
             while pet.pose != .walk {
-                pet.update(elapsed: 0.1, span: 0...10_000, mode: .free, idleSeconds: 0, using: &random)
+                pet.update(elapsed: 0.1, walkways: [dock(0...10_000)], mode: .free, idleSeconds: 0, using: &random)
             }
             let start = pet.x
-            pet.update(elapsed: 0.1, span: 0...10_000, mode: .free, idleSeconds: 0, using: &random)
+            pet.update(elapsed: 0.1, walkways: [dock(0...10_000)], mode: .free, idleSeconds: 0, using: &random)
             XCTAssertEqual(abs(pet.x - start), profile.walkSpeed * 0.16, accuracy: 0.001, profile.name)
         }
     }
@@ -150,8 +154,8 @@ final class PetTests: XCTestCase {
 
     private func stepTogether(_ pets: inout [Pet], span: ClosedRange<CGFloat>, mode: Pet.Mode = .free) {
         for index in pets.indices {
-            let others = pets.indices.filter { $0 != index }.map { pets[$0].restPoint }
-            pets[index].update(elapsed: 1.0 / 30, span: span, others: others, mode: mode, idleSeconds: 0, using: &random)
+            let others = pets.indices.filter { $0 != index }.map { pets[$0] }
+            pets[index].update(elapsed: 1.0 / 30, walkways: [dock(span)], others: others, mode: mode, idleSeconds: 0, using: &random)
         }
     }
 

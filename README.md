@@ -22,7 +22,7 @@ Pawmenade is at an early stage. It is written in Swift and AppKit, with no third
 - Falls asleep when you haven't touched the Mac for one to three minutes, depending on the pet.
 - Shares the Dock with up to two others. Pets walk past each other, but find their own spots to rest.
 - Hops and shows a speech bubble when you click. The cats sometimes just answer "...".
-- Can be picked up and dropped with the mouse.
+- Can be picked up and dropped with the mouse, including onto another screen. There, your pet walks along the bottom edge. If you disconnect that screen, your pet returns to the Dock.
 - Greets you at different times of day.
 - Stays out of full-screen apps, and hides for an hour when you ask. Focus sessions keep running while your pet is hidden.
 
