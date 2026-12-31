@@ -1,5 +1,5 @@
 import AppKit
-import DogPetCore
+import PawmenadeCore
 
 /// The built-in dog, used when a sprite sheet is missing.
 func placeholderFrames(_ pose: Pose) -> [CGImage] {

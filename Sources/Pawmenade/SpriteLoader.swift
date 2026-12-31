@@ -1,6 +1,6 @@
 import AppKit
-import DogPetCore
 import ImageIO
+import PawmenadeCore
 
 /// Loads walk.png, sit.png or sleep.png from the pet's sprites folder. Each is a
 /// horizontal strip of square frames, with the pet facing RIGHT. Missing files

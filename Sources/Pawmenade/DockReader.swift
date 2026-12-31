@@ -1,5 +1,5 @@
 import AppKit
-import DogPetCore
+import PawmenadeCore
 
 /// Reads the Dock's settings, which needs no permission.
 enum DockReader {

@@ -1,8 +1,8 @@
-import DogPetCore
+import PawmenadeCore
 import XCTest
 
 final class AppSettingsTests: XCTestCase {
-    private let suite = "DogPetSettingsTests"
+    private let suite = "PawmenadeSettingsTests"
     private var defaults: UserDefaults!
 
     override func setUp() {

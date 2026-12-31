@@ -1,5 +1,5 @@
-import DogPetCore
 import Foundation
+import PawmenadeCore
 
 /// Holds the settings, saves every change and tells the app about it.
 final class SettingsStore: ObservableObject {

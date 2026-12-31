@@ -1,13 +1,13 @@
 #!/bin/bash
-# Builds DogPet.app from the Swift package and Resources, then opens it.
+# Builds Pawmenade.app from the Swift package and Resources, then opens it.
 set -euo pipefail
 cd "$(dirname "$0")"
 
-APP=DogPet.app
-swift build -c release --product DogPet
-BINARY="$(swift build -c release --show-bin-path)/DogPet"
+APP=Pawmenade.app
+swift build -c release --product Pawmenade
+BINARY="$(swift build -c release --show-bin-path)/Pawmenade"
 
-pkill -x DogPet || true
+pkill -x Pawmenade || true
 rm -rf "$APP"
 mkdir -p "$APP/Contents/MacOS" "$APP/Contents/Resources"
 cp "$BINARY" "$APP/Contents/MacOS/"

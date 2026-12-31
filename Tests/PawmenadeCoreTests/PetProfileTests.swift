@@ -1,5 +1,5 @@
-import DogPetCore
 import ImageIO
+import PawmenadeCore
 import XCTest
 
 final class PetProfileTests: XCTestCase {

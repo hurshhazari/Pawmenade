@@ -1,5 +1,5 @@
 import AppKit
-import DogPetCore
+import PawmenadeCore
 import SwiftUI
 
 struct SettingsView: View {
@@ -18,7 +18,7 @@ struct SettingsView: View {
             note("Choose one to three pets.")
             Button("Make Default") { store.settings.defaultPets = store.pets }
                 .disabled(store.settings.defaultPets == store.pets)
-            note("DogPet opens with \(PetProfile.names(of: store.settings.defaultPets)).")
+            note("Pawmenade opens with \(PetProfile.names(of: store.settings.defaultPets)).")
 
             Divider().padding(.vertical, 6)
 
@@ -54,7 +54,7 @@ struct SettingsView: View {
                 LoginToggle()
             } else {
                 Toggle("Open at login", isOn: .constant(false)).disabled(true)
-                note("Needs macOS 13. On this Mac, add DogPet in System Preferences > Users & Groups > Login Items.")
+                note("Needs macOS 13. On this Mac, add Pawmenade in System Preferences > Users & Groups > Login Items.")
             }
         }
         .pickerStyle(.segmented)
@@ -78,7 +78,7 @@ private struct LoginToggle: View {
     @State private var message = LoginToggle.approvalMessage
 
     private static var approvalMessage: String {
-        LoginItem.needsApproval ? "Allow DogPet in System Settings > General > Login Items." : ""
+        LoginItem.needsApproval ? "Allow Pawmenade in System Settings > General > Login Items." : ""
     }
 
     var body: some View {

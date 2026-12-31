@@ -1,4 +1,4 @@
-import DogPetCore
+import PawmenadeCore
 import XCTest
 
 final class HiddenDockTests: XCTestCase {

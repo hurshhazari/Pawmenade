@@ -1,4 +1,4 @@
-# DogPet
+# Pawmenade
 
 A small native macOS app that puts a pixel-art dog or cat at the bottom of your screen, on top of the Dock. Choose from six pets, all based on real ones, and show up to three together.
 
@@ -13,7 +13,7 @@ A small native macOS app that puts a pixel-art dog or cat at the bottom of your 
 
 ![Misty sitting: four animation frames](Resources/sprites/misty/sit.png)
 
-DogPet is at an early stage. It is written in Swift and AppKit, with no third-party dependencies.
+Pawmenade is at an early stage. It is written in Swift and AppKit, with no third-party dependencies.
 
 ## What your pet does
 
@@ -32,11 +32,11 @@ To change pets, start or stop a focus session, hide your pet, open Settings or q
 
 ## Settings
 
-- **Pets.** Tick one to three pets to show them now. Click **Make Default** to have the same ones appear each time DogPet opens.
+- **Pets.** Tick one to three pets to show them now. Click **Make Default** to have the same ones appear each time Pawmenade opens.
 - **Size and walking speed.** Each pet has its own pace, and this makes all of them slower or faster.
 - **Focus and break times.** The defaults are 25 and 5 minutes.
 - **Mute sounds.** A short sound plays when a focus session or break ends, unless you mute it.
-- **Dock width.** macOS doesn't tell apps how wide the Dock is, so DogPet estimates it. Adjust this if your pet stops short of the Dock's ends or walks past them.
+- **Dock width.** macOS doesn't tell apps how wide the Dock is, so Pawmenade estimates it. Adjust this if your pet stops short of the Dock's ends or walks past them.
 - **Open at login.** Needs macOS 13 or later.
 
 Settings are saved on your Mac.
@@ -45,7 +45,7 @@ Settings are saved on your Mac.
 
 You need:
 
-- macOS 12 or later. So far, DogPet has only been run on macOS 27, on Apple silicon.
+- macOS 12 or later. So far, Pawmenade has only been run on macOS 27, on Apple silicon.
 - Swift 5.7 or later, from Xcode or Apple's Command Line Tools. To install the tools, run `xcode-select --install`.
 
 From the project folder, run:
@@ -54,7 +54,7 @@ From the project folder, run:
 bash build.sh
 ```
 
-This builds `DogPet.app` and opens it. If DogPet is already running, the script closes it first.
+This builds `Pawmenade.app` and opens it. If Pawmenade is already running, the script closes it first.
 
 To run the tests, which need the full Xcode app:
 
@@ -64,20 +64,20 @@ swift test
 
 ## Privacy
 
-DogPet makes no network requests and has no accounts or analytics. To know when to nap, it asks macOS how long it has been since the last input. It doesn't read what you type. To find the Dock's edges, it reads the Dock's settings and counts the open apps. This needs no special permission.
+Pawmenade makes no network requests and has no accounts or analytics. To know when to nap, it asks macOS how long it has been since the last input. It doesn't read what you type. To find the Dock's edges, it reads the Dock's settings and counts the open apps. This needs no special permission.
 
 ## Project files
 
 | Path | Purpose |
 | --- | --- |
-| `Sources/DogPet/` | The app: window, menu, drawing and mouse input |
-| `Sources/DogPetCore/` | The pets and their behaviour, kept separate from the interface so it can be tested |
-| `Tests/DogPetCoreTests/` | Unit tests for the behaviour |
+| `Sources/Pawmenade/` | The app: window, menu, drawing and mouse input |
+| `Sources/PawmenadeCore/` | The pets and their behaviour, kept separate from the interface so it can be tested |
+| `Tests/PawmenadeCoreTests/` | Unit tests for the behaviour |
 | `Resources/` | `Info.plist` and each pet's sprites, copied into the app at build time |
 | `Scripts/` | One drawing script for each pet, and the tools they share |
 | `build.sh` | Builds, signs (ad hoc) and opens the app |
 
-Animation speed and other values that aren't in Settings are in `Sources/DogPet/Configuration.swift`. Each pet's habits are in `Sources/DogPetCore/PetProfile.swift`. Run `bash build.sh` again after changing them.
+Animation speed and other values that aren't in Settings are in `Sources/Pawmenade/Configuration.swift`. Each pet's habits are in `Sources/PawmenadeCore/PetProfile.swift`. Run `bash build.sh` again after changing them.
 
 ## Changing how a pet looks
 
@@ -102,7 +102,7 @@ Make changes in the scripts, not in the PNG files, because running a script over
 ### Adding a pet
 
 1. Copy one of the scripts, change the drawings, and change the name in its last line. Run it to create `Resources/sprites/<name>/`.
-2. Add the pet to `PetProfile.all` in `Sources/DogPetCore/PetProfile.swift`, using the folder name as its `id`. Its speed, rest times, nap delay and phrases are set there too. The pairs in the menu are in `PetProfile.pairs`.
+2. Add the pet to `PetProfile.all` in `Sources/PawmenadeCore/PetProfile.swift`, using the folder name as its `id`. Its speed, rest times, nap delay and phrases are set there too. The pairs in the menu are in `PetProfile.pairs`.
 3. Run `swift test`, which checks that every pet has all its images, then `bash build.sh`.
 
 ### Using your own sprites
@@ -128,7 +128,7 @@ If a file is missing, the app uses a simple built-in dog for that pose, or 🐕 
 
 ## Contributing
 
-Before opening a pull request, run `swift test`, then `bash build.sh`, and try your change in the running app. Please describe what you checked by hand. Don't commit `DogPet.app` or personal photos.
+Before opening a pull request, run `swift test`, then `bash build.sh`, and try your change in the running app. Please describe what you checked by hand. Don't commit `Pawmenade.app` or personal photos.
 
 ## License
 

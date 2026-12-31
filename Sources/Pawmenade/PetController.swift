@@ -1,5 +1,5 @@
 import AppKit
-import DogPetCore
+import PawmenadeCore
 
 /// One pet on the screen: its window, art, movement and speech.
 final class PetController {
