@@ -26,7 +26,7 @@ Pawmenade is at an early stage. It is written in Swift and AppKit, with no third
 - Can be picked up and dropped with the mouse, including onto another screen. Let go mid-swing and your pet flies, bounces and shakes itself off.
 - Greets you at different times of day.
 - Reminds you to drink water, stretch or anything else you type, as often as you like.
-- Dresses up. Each pet can wear a bell or rope collar, a sweater, glasses and a bow, in any combination.
+- Dresses up as a wizard, for Christmas, as a rock star or however you like, with hats, glasses, scarves, sweaters and something to carry.
 - Stays out of full-screen apps, and hides for an hour when you ask. Focus sessions keep running while your pet is hidden.
 - Goes easy on your Mac. On the Apple silicon Mac used for testing, one napping pet takes about 0.1% of one processor core, and pets stop moving when something covers them.
 
@@ -66,7 +66,23 @@ The **Each Pet** tab changes one pet at a time. Choose the pet next to **Change*
 - **Walk between screens.** Turn this off to keep the pet on its current screen. You can still drag it across. With the Dock on the left or right, pets don't cross by themselves.
 - **Rests and nap delay.** Short halves the pet's usual time and long doubles it. Focus sessions and breaks stay the same.
 - **Phrases.** Write what the pet says when clicked, one phrase on each line. Leave it empty for the pet's own phrases. The cats may still answer "...".
-- **Collar, sweater, glasses and bow.** Misty starts with a bell and Cymbal with a rope collar, and you can take them off. Collars are hidden while a pet sleeps with its chin down. The menu bar icon doesn't change.
+
+The **Wardrobe** tab dresses one pet at a time, and shows how it looks even if the pet isn't on screen.
+
+| Place | Choices |
+| --- | --- |
+| Hat | Santa, wizard, party, crown, flowers, headphones |
+| Glasses | Square, round, sunglasses, hearts |
+| Mouth | Wand, rose |
+| Neck | Bell, rope, scarf, bandana |
+| Clothes | Red, blue or green sweater, Santa suit, wizard robe |
+| Extras | Lightning bolt, bow |
+
+- **Looks** puts on a whole outfit: Wizard, Christmas, Birthday, Royal or Rock Star. It replaces everything the pet wears, and no other settings.
+- **Surprise Me** picks something at random for each place.
+- **Take Everything Off** leaves only the pet's own collar. Misty starts with a bell and Cymbal with a rope. To take those off too, set **Neck** to None.
+
+Hats cover the lightning bolt. While a pet naps, its collar or scarf is hidden and it puts down what it carries. The menu bar icon doesn't change.
 
 The **Reminders** tab holds up to 10 reminders. Each has a switch, a text of up to 40 characters, and an interval from 5 minutes to 8 hours. Changing the interval, or switching a reminder on, starts its interval again.
 
@@ -139,7 +155,7 @@ Make changes in the scripts, not in the PNG files, because running a script over
 
 ### Changing accessories
 
-`Scripts/draw_accessories.py` draws every accessory for every pet. The art and colours are at the top, and `FITS` says where things go on each pet. Sweaters are made from the shape of the pet's body, so they need no drawing of their own.
+`Scripts/draw_accessories.py` draws every accessory for every pet. The art and colours are at the top, and `FITS` says where things go on each pet. Clothes are made from the shape of the pet's body, so a new one only needs its colours. Hats cover the forehead, because there is hardly any room above the head. To add an item, also add it to its list in `Sources/PawmenadeCore/PetStyle.swift`.
 
 Run it after changing an accessory, and after changing the shape of a pet:
 

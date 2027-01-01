@@ -62,11 +62,13 @@ final class PresetTests: XCTestCase {
             settings.save(to: defaults)
             XCTAssertEqual(AppSettings(from: defaults), settings)
 
-            let json = #"[{"name": 5}, {"name": "Odd", "pets": ["rex", "leo"], "styles": {"leo": {"size": 1}}}, 7]"#
+            let json = #"[{"name": 5}, {"name": "Odd", "pets": ["rex", "leo"], "styles": {"leo": {"size": 1, "hasGlasses": true}}}, 7]"#
             defaults.set(Data(json.utf8), forKey: "presets")
             let presets = AppSettings(from: defaults).presets
             XCTAssertEqual(presets.map(\.name), ["Odd"])
             XCTAssertEqual(presets.first?.lineUp, [leo])
+            settings.use(presets[0])
+            XCTAssertEqual(settings[leo].glasses, .square, "saved when glasses were only on or off")
         }
     }
 }

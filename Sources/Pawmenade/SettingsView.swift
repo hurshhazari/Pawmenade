@@ -9,6 +9,7 @@ struct SettingsView: View {
         TabView {
             PetSettings(store: store).tabItem { Text("Pets") }
             StyleSettings(store: store).tabItem { Text("Each Pet") }
+            WardrobeSettings(store: store).tabItem { Text("Wardrobe") }
             ReminderSettings(store: store).tabItem { Text("Reminders") }
             GeneralSettings(store: store).tabItem { Text("General") }
         }
@@ -126,25 +127,74 @@ private struct StyleSettings: View {
                     .accessibilityLabel("Phrases")
                 note("What \(pet.name) says when clicked, one phrase on each line, up to \(PetStyle.phraseLength) characters. Leave empty for: \(pet.phrases.joined(separator: ", "))")
             }
-
-            Divider().padding(.vertical, 6)
-
-            Picker("Collar:", selection: $store.settings[pet][collarOf: pet]) {
-                Text("None").tag(PetStyle.Collar.none)
-                Text("Bell").tag(PetStyle.Collar.bell)
-                Text("Rope").tag(PetStyle.Collar.rope)
-            }
-            Picker("Sweater:", selection: $store.settings[pet].sweater) {
-                Text("None").tag(PetStyle.Sweater.none)
-                Text("Red").tag(PetStyle.Sweater.red)
-                Text("Blue").tag(PetStyle.Sweater.blue)
-                Text("Green").tag(PetStyle.Sweater.green)
-            }
-            Toggle("Glasses", isOn: $store.settings[pet].hasGlasses)
-            Toggle("Bow", isOn: $store.settings[pet].hasBow)
         }
         .pickerStyle(.segmented)
         .padding()
+    }
+}
+
+private struct WardrobeSettings: View {
+    @ObservedObject var store: SettingsStore
+    /// The pet being dressed.
+    @State private var pet: PetProfile
+
+    init(store: SettingsStore) {
+        self.store = store
+        _pet = State(initialValue: store.pets[0])
+    }
+
+    var body: some View {
+        HStack(alignment: .top, spacing: 20) {
+            VStack {
+                if let picture = loadFrames(of: pet, wearing: store.settings[pet].accessories(of: pet))[.sit]?.first {
+                    Image(picture, scale: 1, label: Text("\(pet.name) in these clothes"))
+                        .interpolation(.none)
+                        .resizable()
+                        .frame(width: 144, height: 144)
+                }
+                Menu("Looks") {
+                    ForEach(PetStyle.Look.allCases, id: \.self) { look in
+                        Button(look.rawValue.capitalized) { store.settings[pet].wear(look, on: pet) }
+                    }
+                }
+                Button("Surprise Me") {
+                    var random = SystemRandomNumberGenerator()
+                    store.settings[pet].wearSurprise(on: pet, using: &random)
+                }
+                Button("Take Everything Off") { store.settings[pet].wear(nil, on: pet) }
+            }
+            .frame(width: 150)
+            Form {
+                Picker("Dress:", selection: $pet) {
+                    ForEach(PetProfile.all) { Text($0.name).tag($0) }
+                }
+                itemPicker("Hat:", $store.settings[pet].hat)
+                itemPicker("Glasses:", $store.settings[pet].glasses)
+                itemPicker("Mouth:", $store.settings[pet].mouthItem)
+                itemPicker("Neck:", $store.settings[pet][collarOf: pet])
+                Picker("Clothes:", selection: $store.settings[pet].sweater) {
+                    Text("None").tag(PetStyle.Sweater.none)
+                    Text("Red Sweater").tag(PetStyle.Sweater.red)
+                    Text("Blue Sweater").tag(PetStyle.Sweater.blue)
+                    Text("Green Sweater").tag(PetStyle.Sweater.green)
+                    Text("Santa Suit").tag(PetStyle.Sweater.santa)
+                    Text("Wizard Robe").tag(PetStyle.Sweater.robe)
+                }
+                Toggle("Lightning bolt", isOn: $store.settings[pet].hasBolt)
+                Toggle("Bow", isOn: $store.settings[pet].hasBow)
+                note("Hats cover the lightning bolt. Pets put away what they wear on the neck or hold in the mouth when they nap.")
+            }
+            .pickerStyle(.menu)
+        }
+        .padding()
+    }
+}
+
+/// A menu of every item that can go in one place, named after its art.
+private func itemPicker<Item: CaseIterable & Hashable & RawRepresentable>(_ title: String, _ item: Binding<Item>) -> some View
+where Item.RawValue == String {
+    Picker(title, selection: item) {
+        ForEach(Array(Item.allCases), id: \.self) { Text($0.rawValue.capitalized).tag($0) }
     }
 }
 

@@ -17,7 +17,10 @@ final class PetStyleTests: XCTestCase {
         style.phrases = "Hello\nBork"
         style[collarOf: leo] = .rope
         style.sweater = .green
-        style.hasGlasses = true
+        style.hasBolt = true
+        style.glasses = .round
+        style.mouthItem = .wand
+        style.hat = .santa
         style.hasBow = true
         XCTAssertEqual(try JSONDecoder().decode(PetStyle.self, from: JSONEncoder().encode(style)), style)
     }
@@ -29,6 +32,49 @@ final class PetStyleTests: XCTestCase {
         XCTAssertEqual(style.accessories(of: cymbal), ["rope"])
         XCTAssertEqual(style.accessories(of: leo), [])
         XCTAssertEqual(style.rest, .normal)
+    }
+
+    func testTheOldGlassesBecomeSquareOnes() throws {
+        XCTAssertEqual(try decode(#"{"hasGlasses": true}"#).glasses, .square)
+        XCTAssertEqual(try decode(#"{"hasGlasses": false}"#).glasses, .none)
+        XCTAssertEqual(try decode(#"{"hasGlasses": true, "glasses": "none"}"#).glasses, .none)
+    }
+
+    func testABadAccessoryLosesNothingElse() throws {
+        let style = try decode(#"{"hat": "sombrero", "mouthItem": 5, "glasses": "hearts", "hasBolt": true, "sweater": "robe"}"#)
+        XCTAssertEqual(style.accessories(of: leo), ["sweater-robe", "bolt", "glasses-hearts"])
+    }
+
+    func testALookChangesOnlyAccessories() {
+        var style = PetStyle()
+        style.size = .large
+        style.speed = .slow
+        style.walksBetweenScreens = false
+        style.rest = .long
+        style.napDelay = .short
+        style.phrases = "Hi"
+        let plain = style
+        for look in PetStyle.Look.allCases {
+            style.wear(look, on: leo)
+            XCTAssertNotEqual(style, plain)
+            style.wear(nil, on: leo)
+            XCTAssertEqual(style, plain, look.rawValue)
+        }
+        var random = SystemRandomNumberGenerator()
+        for _ in 0..<50 {
+            style.wearSurprise(on: leo, using: &random)
+            style.wear(nil, on: leo)
+            XCTAssertEqual(style, plain)
+        }
+    }
+
+    func testTakingEverythingOffLeavesThePetsOwnCollar() {
+        var style = PetStyle()
+        style.wear(.wizard, on: .misty)
+        XCTAssertEqual(style.accessories(of: .misty), ["sweater-robe", "scarf", "bolt", "glasses-round", "wand"])
+        style.wear(nil, on: .misty)
+        XCTAssertEqual(style.accessories(of: .misty), ["bell"])
+        XCTAssertEqual(style.accessories(of: leo), [])
     }
 
     func testTakingACollarOffIsRemembered() throws {
@@ -43,9 +89,13 @@ final class PetStyleTests: XCTestCase {
     func testAccessoriesAreInDrawingOrder() {
         var style = PetStyle()
         style.hasBow = true
-        style.hasGlasses = true
+        style.hat = .wizard
+        style.mouthItem = .rose
+        style.glasses = .square
+        style.hasBolt = true
         style.sweater = .blue
-        XCTAssertEqual(style.accessories(of: .misty), ["sweater-blue", "bell", "glasses", "bow"])
+        XCTAssertEqual(style.accessories(of: .misty),
+                       ["sweater-blue", "bell", "bolt", "glasses-square", "rose", "hat-wizard", "bow"])
     }
 
     func testPhrasesAreTidiedUp() {

@@ -28,7 +28,10 @@ final class PetProfileTests: XCTestCase {
             .deletingLastPathComponent().deletingLastPathComponent().deletingLastPathComponent()
             .appendingPathComponent("Resources/sprites")
         let items = PetStyle.Collar.allCases.filter { $0 != .none }.map(\.rawValue)
-            + PetStyle.Sweater.allCases.filter { $0 != .none }.map { "sweater-\($0.rawValue)" } + ["glasses", "bow"]
+            + PetStyle.Sweater.allCases.filter { $0 != .none }.map { "sweater-\($0.rawValue)" }
+            + PetStyle.Glasses.allCases.filter { $0 != .none }.map { "glasses-\($0.rawValue)" }
+            + PetStyle.MouthItem.allCases.filter { $0 != .none }.map(\.rawValue)
+            + PetStyle.Hat.allCases.filter { $0 != .none }.map { "hat-\($0.rawValue)" } + ["bolt", "bow"]
         let frames = Pose.allCases.map(\.frameCount).reduce(0, +)
         for pet in PetProfile.all {
             for item in items {

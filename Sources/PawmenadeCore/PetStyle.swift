@@ -32,8 +32,14 @@ public struct PetStyle: Equatable, Codable {
     }
 
     /// Each accessory's raw value is part of the name of its art.
-    public enum Collar: String, CaseIterable, Codable { case none, bell, rope }
-    public enum Sweater: String, CaseIterable, Codable { case none, red, blue, green }
+    public enum Collar: String, CaseIterable, Codable { case none, bell, rope, scarf, bandana }
+    public enum Sweater: String, CaseIterable, Codable { case none, red, blue, green, santa, robe }
+    public enum Glasses: String, CaseIterable, Codable { case none, square, round, sunglasses, hearts }
+    public enum MouthItem: String, CaseIterable, Codable { case none, wand, rose }
+    public enum Hat: String, CaseIterable, Codable { case none, santa, wizard, party, crown, flowers, headphones }
+
+    /// Accessories that go well together.
+    public enum Look: String, CaseIterable { case wizard, christmas, birthday, royal, rockStar = "rock star" }
 
     /// The longest phrase that fits in the speech bubble.
     public static let phraseLength = 24
@@ -51,8 +57,14 @@ public struct PetStyle: Equatable, Codable {
     /// The user's choice, or nil for the collar the pet always had.
     private var chosenCollar: Collar?
     public var sweater = Sweater.none
-    public var hasGlasses = false
+    public var hasBolt = false
+    public var glasses = Glasses.none
+    public var mouthItem = MouthItem.none
+    public var hat = Hat.none
     public var hasBow = false
+
+    /// Earlier versions had one pair of glasses, on or off.
+    private enum OldKeys: CodingKey { case hasGlasses }
 
     public init() {}
 
@@ -67,7 +79,11 @@ public struct PetStyle: Equatable, Codable {
         phrases = (try? values.decode(String.self, forKey: .phrases)) ?? phrases
         chosenCollar = try? values.decode(Collar.self, forKey: .chosenCollar)
         sweater = (try? values.decode(Sweater.self, forKey: .sweater)) ?? sweater
-        hasGlasses = (try? values.decode(Bool.self, forKey: .hasGlasses)) ?? hasGlasses
+        hasBolt = (try? values.decode(Bool.self, forKey: .hasBolt)) ?? hasBolt
+        let hadGlasses = (try? decoder.container(keyedBy: OldKeys.self).decode(Bool.self, forKey: .hasGlasses)) ?? false
+        glasses = (try? values.decode(Glasses.self, forKey: .glasses)) ?? (hadGlasses ? .square : glasses)
+        mouthItem = (try? values.decode(MouthItem.self, forKey: .mouthItem)) ?? mouthItem
+        hat = (try? values.decode(Hat.self, forKey: .hat)) ?? hat
         hasBow = (try? values.decode(Bool.self, forKey: .hasBow)) ?? hasBow
     }
 
@@ -84,13 +100,69 @@ public struct PetStyle: Equatable, Codable {
         set { chosenCollar = newValue == pet.ownCollar ? nil : newValue }
     }
 
+    /// Puts on a look in place of everything `pet` wears. Without a look, only the pet's own collar stays.
+    public mutating func wear(_ look: Look?, on pet: PetProfile) {
+        var outfit = PetStyle()
+        switch look {
+        case nil: break
+        case .wizard:
+            outfit[collarOf: pet] = .scarf
+            outfit.sweater = .robe
+            outfit.hasBolt = true
+            outfit.glasses = .round
+            outfit.mouthItem = .wand
+        case .christmas:
+            outfit[collarOf: pet] = .bell
+            outfit.sweater = .santa
+            outfit.hat = .santa
+        case .birthday:
+            outfit[collarOf: pet] = .bandana
+            outfit.hat = .party
+        case .royal:
+            outfit.glasses = .hearts
+            outfit.mouthItem = .rose
+            outfit.hat = .crown
+        case .rockStar:
+            outfit[collarOf: pet] = .bandana
+            outfit.glasses = .sunglasses
+            outfit.hat = .headphones
+        }
+        wearAccessories(of: outfit)
+    }
+
+    /// Puts on anything, or nothing, in each place.
+    public mutating func wearSurprise<Random: RandomNumberGenerator>(on pet: PetProfile, using random: inout Random) {
+        var outfit = PetStyle()
+        outfit[collarOf: pet] = Collar.allCases.randomElement(using: &random)!
+        outfit.sweater = Sweater.allCases.randomElement(using: &random)!
+        outfit.hasBolt = .random(using: &random)
+        outfit.glasses = Glasses.allCases.randomElement(using: &random)!
+        outfit.mouthItem = MouthItem.allCases.randomElement(using: &random)!
+        outfit.hat = Hat.allCases.randomElement(using: &random)!
+        outfit.hasBow = .random(using: &random)
+        wearAccessories(of: outfit)
+    }
+
+    private mutating func wearAccessories(of other: PetStyle) {
+        chosenCollar = other.chosenCollar
+        sweater = other.sweater
+        hasBolt = other.hasBolt
+        glasses = other.glasses
+        mouthItem = other.mouthItem
+        hat = other.hat
+        hasBow = other.hasBow
+    }
+
     /// The names of the art for everything `pet` wears, from the bottom layer to the top.
     public func accessories(of pet: PetProfile) -> [String] {
         let collar = self[collarOf: pet]
         return [
             sweater == .none ? nil : "sweater-\(sweater.rawValue)",
             collar == .none ? nil : collar.rawValue,
-            hasGlasses ? "glasses" : nil,
+            hasBolt ? "bolt" : nil,
+            glasses == .none ? nil : "glasses-\(glasses.rawValue)",
+            mouthItem == .none ? nil : mouthItem.rawValue,
+            hat == .none ? nil : "hat-\(hat.rawValue)",
             hasBow ? "bow" : nil,
         ].compactMap { $0 }
     }
