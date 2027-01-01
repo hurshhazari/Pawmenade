@@ -9,5 +9,11 @@ CLAUDE.md
 # Private photos used as a drawing reference
 reference/
 
+# Editor settings
+.vscode/
+
+# Made by build.sh release
+*.tar.gz
+
 # macOS
 .DS_Store

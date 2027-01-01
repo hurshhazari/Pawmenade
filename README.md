@@ -1,5 +1,7 @@
 # Pawmenade
 
+![Six pixel-art pets side by side: Misty, Leo, Millie, Cymbal, Jupiter and Neptune](docs/pets.png)
+
 A small native macOS app that puts a pixel-art dog or cat at the bottom of your screen, on top of the Dock. Choose from six pets, all based on real ones, and show up to three together.
 
 | | Pet | Habits |
@@ -14,6 +16,37 @@ A small native macOS app that puts a pixel-art dog or cat at the bottom of your 
 ![Misty sitting: four animation frames](Resources/sprites/misty/sit.png)
 
 Pawmenade is at an early stage. It is written in Swift and AppKit, with no third-party dependencies.
+
+## Install
+
+With [Homebrew](https://brew.sh), run:
+
+```bash
+brew install hurshhazari/tap/pawmenade
+open "$(brew --prefix pawmenade)/Pawmenade.app"
+```
+
+Homebrew builds the app on your Mac, so macOS opens it without a security warning. The app stays in Homebrew's folder, not in Applications. Without Homebrew, see [Build and run](#build-and-run).
+
+Homebrew needs Apple's Command Line Tools, and refuses to build if you have an Xcode that is too old for your macOS.
+
+You need macOS 12 or later. So far, Pawmenade has only been run on macOS 27, on Apple silicon. It compiles for Intel Macs, but nobody has run it on one.
+
+To update, run the command below, then quit Pawmenade and open it again. If you use **Open at login**, check that it's still on in Settings.
+
+```bash
+brew upgrade pawmenade
+```
+
+To remove it, turn off **Open at login**, quit Pawmenade and run:
+
+```bash
+brew uninstall pawmenade
+```
+
+Your settings stay on the Mac. To delete them too, run `defaults delete io.github.hurshhazari.pawmenade`.
+
+To see which version you have, choose **About Pawmenade** in the menu. Each version is listed under [Releases](https://github.com/hurshhazari/Pawmenade/releases).
 
 ## What your pet does
 
@@ -99,7 +132,7 @@ Settings are saved on your Mac.
 
 You need:
 
-- macOS 12 or later. So far, Pawmenade has only been run on macOS 27, on Apple silicon.
+- macOS 12 or later.
 - Swift 5.7 or later, from Xcode or Apple's Command Line Tools. To install the tools, run `xcode-select --install`.
 
 From the project folder, run:
@@ -127,9 +160,9 @@ Pawmenade makes no network requests and has no accounts or analytics. To know wh
 | `Sources/Pawmenade/` | The app: window, menu, drawing and mouse input |
 | `Sources/PawmenadeCore/` | The pets and their behaviour, kept separate from the interface so it can be tested |
 | `Tests/PawmenadeCoreTests/` | Unit tests for the behaviour |
-| `Resources/` | `Info.plist` and the sprites of the pets and toys, copied into the app at build time |
-| `Scripts/` | One drawing script for each pet, one for the toys, and the tools they share |
-| `build.sh` | Builds, signs (ad hoc) and opens the app |
+| `Resources/` | `Info.plist`, the app icon and the sprites of the pets and toys, copied into the app at build time |
+| `Scripts/` | One drawing script for each pet, one each for the toys, the accessories, the app icon and the picture above, and the tools they share |
+| `build.sh` | Builds, signs (ad hoc) and opens the app. `bash build.sh release` packs a release. |
 
 Animation speed and other values that aren't in Settings are in `Sources/Pawmenade/Configuration.swift`. Each pet's habits are in `Sources/PawmenadeCore/PetProfile.swift`. Run `bash build.sh` again after changing them.
 
@@ -198,8 +231,8 @@ If a file is missing, the app uses a simple built-in dog for that pose, or 🐕 
 
 To see a surprise without waiting for one, quit the app and run `open Pawmenade.app --args -surprise zoomies`. You can also use `crime`, which needs a cat, or `meeting`, which needs two pets. To choose the pets, add `-defaultPets '(misty, jupiter)'`.
 
-Before opening a pull request, run `swift test`, then `bash build.sh`, and try your change in the running app. Please describe what you checked by hand. Don't commit `Pawmenade.app` or personal photos.
+Before opening a pull request, run `swift test`, then `bash build.sh`, and try your change in the running app. Please describe what you checked by hand. Don't commit `Pawmenade.app` or personal photos. GitHub builds and tests each pull request.
 
 ## License
 
-No license has been chosen yet.
+The code is under the [MIT license](LICENSE). The pet art isn't: the pets are drawn from real ones, and their art is all rights reserved. [LICENSE-ART.md](LICENSE-ART.md) says what you may do with it.

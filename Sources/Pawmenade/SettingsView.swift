@@ -2,6 +2,10 @@ import AppKit
 import PawmenadeCore
 import SwiftUI
 
+/// The `State` property wrapper. In the macOS 27 SDK, `@State` means a macro that Apple's Command Line Tools
+/// can't expand, so the app would only build with Xcode.
+private typealias ViewState = SwiftUI.State
+
 struct SettingsView: View {
     let store: SettingsStore
 
@@ -21,9 +25,9 @@ struct SettingsView: View {
 
 private struct PetSettings: View {
     @ObservedObject var store: SettingsStore
-    @State private var newName = ""
-    @State private var selected = ""
-    @State private var isDeleting = false
+    @ViewState private var newName = ""
+    @ViewState private var selected = ""
+    @ViewState private var isDeleting = false
 
     /// The selected preset, or the first if it was deleted.
     private var preset: Preset? {
@@ -87,7 +91,7 @@ private struct PetSettings: View {
 private struct StyleSettings: View {
     @ObservedObject var store: SettingsStore
     /// The pet whose style is shown.
-    @State private var pet: PetProfile
+    @ViewState private var pet: PetProfile
 
     init(store: SettingsStore) {
         self.store = store
@@ -136,7 +140,7 @@ private struct StyleSettings: View {
 private struct WardrobeSettings: View {
     @ObservedObject var store: SettingsStore
     /// The pet being dressed.
-    @State private var pet: PetProfile
+    @ViewState private var pet: PetProfile
 
     init(store: SettingsStore) {
         self.store = store
@@ -284,8 +288,8 @@ private func note(_ text: String) -> some View {
 
 @available(macOS 13, *)
 private struct LoginToggle: View {
-    @State private var isEnabled = LoginItem.isEnabled
-    @State private var message = LoginToggle.approvalMessage
+    @ViewState private var isEnabled = LoginItem.isEnabled
+    @ViewState private var message = LoginToggle.approvalMessage
 
     private static var approvalMessage: String {
         LoginItem.needsApproval ? "Allow Pawmenade in System Settings > General > Login Items." : ""

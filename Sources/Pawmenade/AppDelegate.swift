@@ -107,6 +107,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, NSMenu
         let settingsItem = NSMenuItem(title: "Settings…", action: #selector(showSettings), keyEquivalent: ",")
         settingsItem.target = self
         menu.addItem(settingsItem)
+        let aboutItem = NSMenuItem(title: "About Pawmenade", action: #selector(showAbout), keyEquivalent: "")
+        aboutItem.target = self
+        menu.addItem(aboutItem)
         menu.addItem(NSMenuItem(title: "Quit Pawmenade", action: #selector(NSApplication.terminate(_:)), keyEquivalent: "q"))
         statusItem = NSStatusBar.system.statusItem(withLength: NSStatusItem.variableLength)
         statusItem.menu = menu
@@ -202,13 +205,22 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, NSMenu
             window.center()
             settingsWindow = window
         }
+        activate()
+        settingsWindow?.makeKeyAndOrderFront(nil)
+        settingsWindow?.orderFrontRegardless()   // in case macOS declines to activate the app
+    }
+
+    @objc private func showAbout() {
+        activate()
+        NSApp.orderFrontStandardAboutPanel(nil)
+    }
+
+    private func activate() {
         if #available(macOS 14, *) {
             NSApp.activate()
         } else {
             NSApp.activate(ignoringOtherApps: true)
         }
-        settingsWindow?.makeKeyAndOrderFront(nil)
-        settingsWindow?.orderFrontRegardless()   // in case macOS declines to activate the app
     }
 
     // MARK: Quiet mode
