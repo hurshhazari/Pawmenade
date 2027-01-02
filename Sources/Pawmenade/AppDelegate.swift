@@ -23,6 +23,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, NSMenu
     private let ballItem = NSMenuItem(title: "", action: #selector(toggleBall), keyEquivalent: "")
     private let hideItem = NSMenuItem(title: "", action: #selector(hidePet), keyEquivalent: "")
     private let showItem = NSMenuItem(title: "", action: #selector(showPet), keyEquivalent: "")
+    private let updateItem = NSMenuItem(title: "Check for Updates…", action: #selector(checkForUpdates), keyEquivalent: "")
+    private var isCheckingForUpdates = false
     private var presetItems: [NSMenuItem] = []
     private var timer: Timer?
 
@@ -110,6 +112,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, NSMenu
         let aboutItem = NSMenuItem(title: "About Pawmenade", action: #selector(showAbout), keyEquivalent: "")
         aboutItem.target = self
         menu.addItem(aboutItem)
+        updateItem.target = self
+        menu.addItem(updateItem)
         menu.addItem(NSMenuItem(title: "Quit Pawmenade", action: #selector(NSApplication.terminate(_:)), keyEquivalent: "q"))
         statusItem = NSStatusBar.system.statusItem(withLength: NSStatusItem.variableLength)
         statusItem.menu = menu
@@ -215,6 +219,15 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, NSMenu
         NSApp.orderFrontStandardAboutPanel(nil)
     }
 
+    @objc private func checkForUpdates() {
+        isCheckingForUpdates = true
+        UpdateChecker.check { [weak self] release in
+            self?.activate()
+            UpdateChecker.show(release)
+            self?.isCheckingForUpdates = false
+        }
+    }
+
     private func activate() {
         if #available(macOS 14, *) {
             NSApp.activate()
@@ -289,6 +302,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, NSMenu
 
     /// Pets nap during focus sessions, and can't be seen in quiet mode.
     func validateMenuItem(_ item: NSMenuItem) -> Bool {
+        if item === updateItem { return !isCheckingForUpdates }
         guard item.action == #selector(giveTreat) || item.action == #selector(toggleBall) else { return true }
         return pomodoro.phase != .focus && !quiet.isActive(at: Date())
     }

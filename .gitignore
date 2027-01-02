@@ -12,8 +12,9 @@ reference/
 # Editor settings
 .vscode/
 
-# Made by build.sh release
+# Made by build.sh release and build.sh dmg
 *.tar.gz
+*.dmg
 
 # macOS
 .DS_Store

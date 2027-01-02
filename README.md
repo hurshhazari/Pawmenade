@@ -19,6 +19,24 @@ Pawmenade is at an early stage. It is written in Swift and AppKit, with no third
 
 ## Install
 
+You need macOS 12 or later. So far, Pawmenade has only been run on macOS 27, on Apple silicon. Use one of the two ways below, not both, or you can end up with two sets of pets.
+
+### Download
+
+For Macs with Apple silicon (M1 or later). You don't need any other tools.
+
+1. Download the file ending in `apple-silicon.dmg` from the [latest release](https://github.com/hurshhazari/Pawmenade/releases/latest).
+2. Open it, drag Pawmenade to Applications and open it from there. macOS says it can't check the app. Close the message, but don't move the app to the Trash.
+3. Open **System Settings > Privacy & Security** and scroll down to **Security**. Next to Pawmenade, click **Open Anyway** and confirm.
+
+macOS asks because Pawmenade is free and isn't notarized, which means Apple hasn't checked it. You do this once for each version. Only download Pawmenade from this page. Some work and school Macs don't allow **Open Anyway**.
+
+To update, choose **Check for Updates…** in the menu. If there's a new version, quit Pawmenade, then repeat these steps and replace the old app.
+
+To remove it, turn off **Open at login**, quit Pawmenade and move it from Applications to the Trash.
+
+### Homebrew
+
 With [Homebrew](https://brew.sh), run:
 
 ```bash
@@ -26,16 +44,14 @@ brew install hurshhazari/tap/pawmenade
 open "$(brew --prefix pawmenade)/Pawmenade.app"
 ```
 
-Homebrew builds the app on your Mac, so macOS opens it without a security warning. The app stays in Homebrew's folder, not in Applications. Without Homebrew, see [Build and run](#build-and-run).
+Homebrew builds the app on your Mac, so macOS opens it without a warning. The app stays in Homebrew's folder, not in Applications.
 
-Homebrew needs Apple's Command Line Tools, and refuses to build if you have an Xcode that is too old for your macOS.
+Homebrew needs Apple's Command Line Tools, and refuses to build if you have an Xcode that is too old for your macOS. This way also compiles for Intel Macs, but nobody has run Pawmenade on one.
 
-You need macOS 12 or later. So far, Pawmenade has only been run on macOS 27, on Apple silicon. It compiles for Intel Macs, but nobody has run it on one.
-
-To update, run the command below, then quit Pawmenade and open it again. If you use **Open at login**, check that it's still on in Settings.
+To update, run the command below, then quit Pawmenade and open it again.
 
 ```bash
-brew upgrade pawmenade
+brew update && brew upgrade pawmenade
 ```
 
 To remove it, turn off **Open at login**, quit Pawmenade and run:
@@ -44,9 +60,13 @@ To remove it, turn off **Open at login**, quit Pawmenade and run:
 brew uninstall pawmenade
 ```
 
-Your settings stay on the Mac. To delete them too, run `defaults delete io.github.hurshhazari.pawmenade`.
+### After an update or removal
 
-To see which version you have, choose **About Pawmenade** in the menu. Each version is listed under [Releases](https://github.com/hurshhazari/Pawmenade/releases).
+After an update, check that **Open at login** is still on in Settings if you use it.
+
+Your settings stay on the Mac when you update or remove Pawmenade. To delete them too, run `defaults delete io.github.hurshhazari.pawmenade`.
+
+To see which version you have, choose **About Pawmenade** in the menu. Each version is listed under [Releases](https://github.com/hurshhazari/Pawmenade/releases). You can also [build it yourself](#build-and-run).
 
 ## What your pet does
 
@@ -151,7 +171,7 @@ swift test
 
 ## Privacy
 
-Pawmenade makes no network requests and has no accounts or analytics. To know when to nap, it asks macOS how long it has been since the last input. It doesn't read what you type in other apps. Your reminders and phrases are saved only on your Mac. To find the Dock's edges, it reads the Dock's settings and counts the open apps. It follows the cursor to notice strokes over your pet, and to tell when a hidden Dock opens. None of this needs special permission.
+Pawmenade has no accounts or analytics. It uses the network only when you choose **Check for Updates…**, which asks GitHub for the latest version. That request contains nothing about you, your pets or your settings, but GitHub sees your IP address, as with any website. To know when to nap, it asks macOS how long it has been since the last input. It doesn't read what you type in other apps. Your reminders and phrases are saved only on your Mac. To find the Dock's edges, it reads the Dock's settings and counts the open apps. It follows the cursor to notice strokes over your pet, and to tell when a hidden Dock opens. None of this needs special permission.
 
 ## Project files
 
@@ -160,9 +180,9 @@ Pawmenade makes no network requests and has no accounts or analytics. To know wh
 | `Sources/Pawmenade/` | The app: window, menu, drawing and mouse input |
 | `Sources/PawmenadeCore/` | The pets and their behaviour, kept separate from the interface so it can be tested |
 | `Tests/PawmenadeCoreTests/` | Unit tests for the behaviour |
-| `Resources/` | `Info.plist`, the app icon and the sprites of the pets and toys, copied into the app at build time |
+| `Resources/` | `Info.plist`, the app icon and the sprites of the pets and toys, copied into the app at build time, and the instructions that go in the download |
 | `Scripts/` | One drawing script for each pet, one each for the toys, the accessories, the app icon and the picture above, and the tools they share |
-| `build.sh` | Builds, signs (ad hoc) and opens the app. `bash build.sh release` packs a release. |
+| `build.sh` | Builds, signs (ad hoc) and opens the app. `bash build.sh release` packs the source for a release, and `bash build.sh dmg` makes the download. |
 
 Animation speed and other values that aren't in Settings are in `Sources/Pawmenade/Configuration.swift`. Each pet's habits are in `Sources/PawmenadeCore/PetProfile.swift`. Run `bash build.sh` again after changing them.
 

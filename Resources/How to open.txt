@@ -1,0 +1,6 @@
+1. Drag Pawmenade to Applications, then open it from there.
+2. macOS says it can't check the app. Close the message, but don't move the app to the Trash.
+3. Open System Settings > Privacy & Security and scroll down to Security.
+4. Next to Pawmenade, click Open Anyway and confirm.
+
+You only do this once for each version. macOS asks because Apple hasn't checked this free app.
