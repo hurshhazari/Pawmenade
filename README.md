@@ -19,11 +19,7 @@ Pawmenade is at an early stage. It is written in Swift and AppKit, with no third
 
 ## Install
 
-You need macOS 12 or later. So far, Pawmenade has only been run on macOS 27, on Apple silicon. Use one of the two ways below, not both, or you can end up with two sets of pets.
-
-### Download
-
-For Macs with Apple silicon (M1 or later). You don't need any other tools.
+You need a Mac with Apple silicon (M1 or later) and macOS 12 or later. So far, Pawmenade has only been run on macOS 27.
 
 1. Download the file ending in `apple-silicon.dmg` from the [latest release](https://github.com/hurshhazari/Pawmenade/releases/latest).
 2. Open it, drag Pawmenade to Applications and open it from there. macOS says it can't check the app. Close the message, but don't move the app to the Trash.
@@ -31,42 +27,15 @@ For Macs with Apple silicon (M1 or later). You don't need any other tools.
 
 macOS asks because Pawmenade is free and isn't notarized, which means Apple hasn't checked it. You do this once for each version. Only download Pawmenade from this page. Some work and school Macs don't allow **Open Anyway**.
 
-To update, choose **Check for Updates…** in the menu. If there's a new version, quit Pawmenade, then repeat these steps and replace the old app.
+On an Intel Mac, you can [build it yourself](#build-and-run). It compiles for Intel, but nobody has run it on one.
+
+To update, choose **Check for Updates…** in the menu. If there's a new version, quit Pawmenade, then repeat these steps and replace the old app. If you use **Open at login**, check that it's still on in Settings.
 
 To remove it, turn off **Open at login**, quit Pawmenade and move it from Applications to the Trash.
 
-### Homebrew
-
-With [Homebrew](https://brew.sh), run:
-
-```bash
-brew install hurshhazari/tap/pawmenade
-open "$(brew --prefix pawmenade)/Pawmenade.app"
-```
-
-Homebrew builds the app on your Mac, so macOS opens it without a warning. The app stays in Homebrew's folder, not in Applications.
-
-Homebrew needs Apple's Command Line Tools, and refuses to build if you have an Xcode that is too old for your macOS. This way also compiles for Intel Macs, but nobody has run Pawmenade on one.
-
-To update, run the command below, then quit Pawmenade and open it again.
-
-```bash
-brew update && brew upgrade pawmenade
-```
-
-To remove it, turn off **Open at login**, quit Pawmenade and run:
-
-```bash
-brew uninstall pawmenade
-```
-
-### After an update or removal
-
-After an update, check that **Open at login** is still on in Settings if you use it.
-
 Your settings stay on the Mac when you update or remove Pawmenade. To delete them too, run `defaults delete io.github.hurshhazari.pawmenade`.
 
-To see which version you have, choose **About Pawmenade** in the menu. Each version is listed under [Releases](https://github.com/hurshhazari/Pawmenade/releases). You can also [build it yourself](#build-and-run).
+To see which version you have, choose **About Pawmenade** in the menu. Each version is listed under [Releases](https://github.com/hurshhazari/Pawmenade/releases).
 
 ## What your pet does
 
@@ -182,7 +151,7 @@ Pawmenade has no accounts or analytics. It uses the network only when you choose
 | `Tests/PawmenadeCoreTests/` | Unit tests for the behaviour |
 | `Resources/` | `Info.plist`, the app icon and the sprites of the pets and toys, copied into the app at build time, and the instructions that go in the download |
 | `Scripts/` | One drawing script for each pet, one each for the toys, the accessories, the app icon and the picture above, and the tools they share |
-| `build.sh` | Builds, signs (ad hoc) and opens the app. `bash build.sh release` packs the source for a release, and `bash build.sh dmg` makes the download. |
+| `build.sh` | Builds, signs (ad hoc) and opens the app. `bash build.sh release` checks the code before a release, and `bash build.sh dmg` makes the download. |
 
 Animation speed and other values that aren't in Settings are in `Sources/Pawmenade/Configuration.swift`. Each pet's habits are in `Sources/PawmenadeCore/PetProfile.swift`. Run `bash build.sh` again after changing them.
 

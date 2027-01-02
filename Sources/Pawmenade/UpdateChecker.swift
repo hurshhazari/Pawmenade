@@ -36,15 +36,6 @@ enum UpdateChecker {
             return
         }
         alert.messageText = "Pawmenade \(release.version) Is Available"
-        if Bundle.main.bundleURL.resolvingSymlinksInPath().path.contains("/Cellar/") {
-            alert.informativeText = """
-                You have version \(installed), installed with Homebrew. To update, run this in Terminal, then quit Pawmenade and open it again:
-
-                brew update && brew upgrade pawmenade
-                """
-            alert.runModal()
-            return
-        }
         alert.informativeText = "You have version \(installed). The download page says what’s new and how to install it."
         alert.addButton(withTitle: "Download")
         alert.addButton(withTitle: "Later")
